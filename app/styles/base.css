@@ -1,0 +1,431 @@
+/* Reset, type, layout helpers and motion shared by every page. */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: 156px;
+  background: var(--bg);
+  scrollbar-color: var(--line-2) transparent;
+}
+
+body {
+  min-height: 100vh;
+  color: var(--text);
+  font:
+    15px/1.55 var(--font-body),
+    system-ui,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+img {
+  display: block;
+  max-width: 100%;
+}
+
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+::selection {
+  color: var(--on);
+  background: var(--accent);
+}
+
+:focus-visible {
+  outline: 3px solid var(--accent-ink);
+  outline-offset: 3px;
+  border-radius: 8px;
+}
+
+/* ---------- Type: one variable family, wide for headlines and scores, normal width for controls ---------- */
+
+h1,
+h2,
+h3,
+.display {
+  font-family: var(--display);
+  font-stretch: 112%;
+  font-variant-numeric: normal;
+  letter-spacing: -0.02em;
+  line-height: 1.06;
+}
+
+h1 {
+  font-size: clamp(2.05rem, 4.9vw, 3.7rem);
+  font-weight: 850;
+  font-stretch: 125%;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+
+h2 {
+  font-size: clamp(1.4rem, 2.5vw, 1.9rem);
+  font-weight: 800;
+  text-wrap: balance;
+}
+
+h3 {
+  font-size: 1.08rem;
+  font-weight: 750;
+}
+
+b.display,
+.display {
+  font-weight: 750;
+}
+
+/* From about 24px up, 3:1 is enough contrast, so big type carries more colour than the -ink tokens. */
+
+/* A highlighted phrase or number: the section's colour, and in a headline it stretches when you touch it. */
+.hl {
+  color: light-dark(oklch(from var(--accent) 0.6 c h), var(--accent));
+  transition: font-stretch 0.5s var(--spring);
+}
+
+h1:hover .hl {
+  font-stretch: 145%;
+}
+
+/* ---------- Layout ---------- */
+
+.wrap {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 0 16px;
+}
+
+.page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 34px;
+  padding: 30px 0 80px;
+}
+
+.stack {
+  display: grid;
+  gap: 16px;
+}
+
+/* Only for screen readers. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.grid {
+  display: grid;
+  gap: 16px;
+}
+
+.g2 {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
+}
+
+.g3 {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+}
+
+.split {
+  display: grid;
+  gap: 24px;
+  grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.between {
+  justify-content: space-between;
+}
+
+.wrapflex {
+  flex-wrap: wrap;
+}
+
+.center {
+  text-align: center;
+  justify-content: center;
+}
+
+.grow {
+  flex: 1;
+  min-width: 0;
+}
+
+.right {
+  text-align: right;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.dim {
+  color: var(--dim);
+}
+
+.small {
+  font-size: 13.5px;
+}
+
+.tiny {
+  font-size: 12px;
+}
+
+.strong {
+  font-weight: 700;
+}
+
+.ellipsis {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.clamp2 {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.t1 {
+  color: var(--t1-ink);
+}
+
+.t2 {
+  color: var(--t2-ink);
+}
+
+.t1.big {
+  color: light-dark(oklch(from var(--t1) 0.6 c h), var(--t1));
+}
+
+.t2.big {
+  color: light-dark(oklch(from var(--t2) 0.6 c h), var(--t2));
+}
+
+.win {
+  color: var(--win-ink);
+}
+
+.loss {
+  color: var(--loss-ink);
+}
+
+.draw {
+  color: var(--muted);
+}
+
+/* Text in any colour passed as --c (role, tier, medal, agent…), kept readable in both themes. */
+.ink {
+  color: light-dark(oklch(from var(--c) 0.5 c h), oklch(from var(--c) 0.82 c h));
+}
+
+@media (max-width: 960px) {
+  .split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 720px) {
+  .page {
+    gap: 28px;
+    padding-top: 22px;
+  }
+}
+
+/* ---------- Motion ---------- */
+
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .reveal {
+      transform-origin: top; /* its top edge stays put, so jumping to a section lands where it should */
+      animation: reveal linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 24%;
+    }
+  }
+}
+
+::view-transition {
+  pointer-events: none;
+}
+
+::view-transition-group(site-header) {
+  animation: none;
+  z-index: 100;
+}
+
+::view-transition-old(site-header) {
+  display: none;
+}
+
+::view-transition-new(site-header) {
+  animation: none;
+}
+
+::view-transition-old(.page) {
+  animation: 150ms ease-in both vtFade reverse;
+}
+
+::view-transition-new(.page) {
+  animation: 420ms var(--ease) 90ms both vtRise;
+}
+
+::view-transition-group(.morph) {
+  animation-duration: 480ms;
+  animation-timing-function: var(--ease);
+}
+
+/* Switching theme: the new one comes through as a halftone whose dots grow until they meet. */
+:root.theming .site-header {
+  view-transition-name: none !important;
+}
+
+:root.theming::view-transition-old(root) {
+  animation: none;
+}
+
+:root.theming::view-transition-new(root) {
+  mask: radial-gradient(circle, #000 var(--dot), transparent calc(var(--dot) + 0.8px)) center / 26px 26px;
+  animation: halftone 0.75s cubic-bezier(0.5, 0, 0.6, 1) both;
+}
+
+@keyframes halftone {
+  from {
+    --dot: 0px;
+  }
+  to {
+    --dot: 19px;
+  }
+}
+
+@keyframes vtRise {
+  from {
+    opacity: 0;
+    transform: translateY(20px) scale(0.99);
+  }
+}
+
+@keyframes vtFade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes reveal {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+}
+
+@keyframes growX {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes pop {
+  from {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+}
+
+@keyframes ping {
+  75%,
+  100% {
+    transform: scale(2.8);
+    opacity: 0;
+  }
+}
+
+@keyframes float {
+  50% {
+    transform: translateY(-8px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
+  }
+
+  ::view-transition-old(*),
+  ::view-transition-new(*),
+  ::view-transition-group(*) {
+    animation-duration: 0s !important;
+    animation-delay: 0s !important;
+  }
+}
+
+/* High-contrast mode repaints every background, and here backgrounds are the data. The marks, and the plates that keep
+   black logos visible, stay as they are. */
+@media (forced-colors: active) {
+  i,
+  .pull,
+  .edge,
+  .dot,
+  .luck,
+  .meter,
+  .bucket,
+  .gap,
+  .legend,
+  .radar-dot,
+  .prob-track,
+  .drift,
+  .hundred,
+  .roll,
+  .logo-orb,
+  .pcard,
+  .maptile,
+  .cover {
+    forced-color-adjust: none;
+  }
+
+  [aria-pressed="true"],
+  a[aria-current="page"] {
+    outline: 2px solid;
+    outline-offset: -2px;
+  }
+}

@@ -1,0 +1,10 @@
+/* One file per area; tokens.css is the theme. Order matters: shared pieces first, pages after. */
+@import "./styles/tokens.css";
+@import "./styles/base.css";
+@import "./styles/shell.css";
+@import "./styles/ui.css";
+@import "./styles/viz.css";
+@import "./styles/matches.css";
+@import "./styles/events.css";
+@import "./styles/players.css";
+@import "./styles/play.css";

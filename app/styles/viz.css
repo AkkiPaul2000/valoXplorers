@@ -1,0 +1,1338 @@
+/* Data marks. Bars that show a chance are rows of dots; bars that compare lengths stay solid. */
+
+/* ---------- Win probability: a row of dots, team 1's from the left and team 2's from the right ---------- */
+
+.prob {
+  display: grid;
+  gap: 6px;
+  min-width: 140px;
+}
+
+.prob-labels {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-family: var(--display);
+  font-size: 13.5px;
+  font-weight: 750;
+}
+
+.prob-track,
+.meter {
+  display: flex;
+  height: 10px;
+  mask: radial-gradient(circle closest-side, #000 86%, transparent 94%) 0 50% / 10px 10px space;
+}
+
+.prob-track span,
+.meter span {
+  transform-origin: left;
+  animation: growX 1s var(--ease) backwards;
+}
+
+.prob-track span + span {
+  transform-origin: right;
+}
+
+.meter {
+  height: 8px;
+  mask-size: 8px 8px;
+  background: light-dark(#d3daee, #2c3158);
+}
+
+/* ---------- A hundred dots: the odds at rest, a simulated run once you press play (components/Sim.js) ---------- */
+
+.sim {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  width: 100%;
+  max-width: 340px;
+  margin: 0 auto;
+  padding: 20px 20px 16px;
+  border-radius: 28px;
+  background: var(--solid);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-up);
+  text-align: center;
+}
+
+.sim-read b {
+  display: block;
+  font-family: var(--display);
+  font-variant-numeric: normal;
+  font-size: clamp(2.7rem, 6vw, 3.7rem);
+  font-weight: 850;
+  font-stretch: 128%;
+  letter-spacing: -0.05em;
+  line-height: 1;
+}
+
+/* Positions are in hundredths of the stage's width (lib/sim.js), so it scales with the panel. */
+.sim-stage {
+  width: 100%;
+  margin: 4px 0;
+  container-type: inline-size;
+}
+
+.sim-stage > div {
+  position: relative;
+  height: 75cqw;
+}
+
+.sim-stage i {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 5.2cqw;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--t1);
+  translate: calc(var(--x) * 1cqw) calc(var(--y) * -1cqw);
+  scale: var(--k, 1);
+  transition:
+    translate 0.62s var(--spring) calc(var(--n) * 6ms),
+    scale 0.3s,
+    background-color 0.3s;
+}
+
+.sim-stage i[data-side="2"] {
+  background: var(--t2);
+}
+
+/* Two rows of labels: whose half it is, and above that each scoreline with its count. */
+.sim-stage small {
+  position: absolute;
+  bottom: 0;
+  translate: -50% 0;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+  animation: vtRise 0.4s var(--ease) 0.5s backwards;
+}
+
+.sim-stage small.col {
+  bottom: 16px;
+  display: grid;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.sim-stage small b {
+  font-size: 14px;
+  color: var(--text);
+}
+
+/* ---------- Recent series: W and L ---------- */
+
+.form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+
+.form span {
+  display: grid;
+  place-items: center;
+  width: 25px;
+  height: 25px;
+  border-radius: 50%;
+  font-family: var(--display);
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--on);
+  transition: translate 0.3s var(--spring);
+}
+
+.form .win {
+  background: var(--win);
+}
+
+.form .loss {
+  background: var(--loss);
+}
+
+.form .draw {
+  color: var(--text);
+  background: color-mix(in srgb, var(--dim) 32%, var(--solid));
+}
+
+.form a:hover span {
+  translate: 0 -4px;
+}
+
+/* ---------- Charts ---------- */
+
+/* What a dot or line stands for, on the spot (components/DotMap.js, Proof.js). */
+.chart-tip {
+  position: absolute;
+  z-index: 5;
+  min-width: 150px;
+  padding: 10px 13px;
+  border-radius: 14px;
+  background: var(--solid);
+  border: 1px solid var(--line-2);
+  box-shadow: var(--shadow-up);
+  font-size: 13px;
+  pointer-events: none;
+}
+
+/* Ratings over time. The read-out stands above the plot, so neither a tooltip nor a finger hides the lines. */
+.elo-read {
+  display: grid;
+  align-content: end;
+  gap: 2px;
+  min-height: 46px;
+  margin-bottom: 14px;
+  font-size: 13.5px;
+}
+
+.elo-read > [style] {
+  display: grid;
+  grid-template-columns: minmax(44px, auto) 48px minmax(0, 1fr);
+  align-items: baseline;
+}
+
+.elo-read .display {
+  text-align: right;
+  margin-right: 10px;
+}
+
+.elo-plot {
+  position: relative;
+  margin: 0 78px 30px 38px;
+  cursor: crosshair;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.elo-plot[data-solo] {
+  margin-right: 54px;
+}
+
+.elo-plot:has(:focus-visible) {
+  outline: 2px solid var(--accent-ink);
+  border-radius: 4px;
+}
+
+.elo-plot i {
+  position: absolute;
+  font-style: normal;
+  font-size: 12px;
+  line-height: 1;
+  color: var(--dim);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* A grid line with its number in the margin. */
+.elo-tick {
+  left: -38px;
+  right: 0;
+  translate: 0 -50%;
+}
+
+.elo-tick::after {
+  content: "";
+  position: absolute;
+  left: 38px;
+  right: 0;
+  top: 50%;
+  border-top: 1px solid var(--line);
+}
+
+.elo-year {
+  top: 0;
+  bottom: -20px;
+  display: grid;
+  align-items: end;
+  padding-left: 6px;
+  border-left: 1px solid var(--line);
+}
+
+/* The date being read stands in the same row, so the others make way. */
+.elo-plot:has(.on) :is(.elo-year, .elo-date:not(.on)) {
+  color: transparent;
+}
+
+.elo-date {
+  bottom: -20px;
+}
+
+.elo-date + .elo-date {
+  right: 0;
+}
+
+.elo-date.on {
+  bottom: -25px;
+  padding: 5px 8px;
+  border-radius: 8px;
+  font-weight: 700;
+  color: var(--solid);
+  background: var(--text);
+  translate: -50% 0;
+}
+
+.elo-plot svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.elo-plot svg:not(.elo-lead) {
+  animation: elo-in 1.4s var(--ease) both;
+}
+
+.elo-plot path {
+  fill: none;
+  stroke: var(--c);
+  stroke-width: 2px;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.elo-plot .halo {
+  stroke: var(--solid);
+  stroke-width: 6px;
+}
+
+.elo-plot .area {
+  fill: color-mix(in srgb, var(--c) 12%, transparent);
+  stroke: none;
+}
+
+.elo-plot .elo-lead {
+  inset: 0 auto auto 100%;
+  width: 16px;
+}
+
+.elo-lead path {
+  stroke-width: 1px;
+  opacity: 0.6;
+}
+
+.elo-end {
+  position: absolute;
+  left: calc(100% + 17px);
+  max-width: 62px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  translate: 0 -50%;
+  font-family: var(--display);
+  font-size: 13.5px;
+  font-weight: 750;
+}
+
+.elo-plot .elo-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--c);
+  box-shadow: 0 0 0 2px var(--solid);
+  translate: -50% -50%;
+}
+
+.elo-plot .elo-dot.on {
+  scale: 1.3;
+}
+
+.elo-cross {
+  top: 0;
+  bottom: 0;
+  border-left: 1px solid var(--dim);
+}
+
+/* The keyboard's and screen reader's handle. Pointers use the plot itself, where dates are as far apart as they were. */
+.elo-plot input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+@keyframes elo-in {
+  from {
+    clip-path: inset(-20px 100% -20px 0);
+  }
+  to {
+    clip-path: inset(-20px -20px -20px 0);
+  }
+}
+
+/* Percentiles on spokes. The web takes whatever the names beside it leave. */
+.radar {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  container-type: inline-size;
+}
+
+.radar-stage {
+  --r: min(var(--size) / 2, (50cqw - 72px) / 0.87);
+  position: relative;
+  width: 100%;
+  height: calc(2 * var(--r) + 104px);
+  touch-action: pan-y;
+}
+
+.radar-plot {
+  position: absolute;
+  left: calc(50% - var(--r));
+  top: 52px;
+  width: calc(2 * var(--r));
+  height: calc(2 * var(--r));
+}
+
+.radar-plot svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.radar-web {
+  fill: none;
+  stroke: var(--line-2);
+  vector-effect: non-scaling-stroke;
+}
+
+.radar-web[data-mid] {
+  stroke: var(--dim);
+  stroke-dasharray: 4 4;
+}
+
+.radar-web[data-on] {
+  stroke: var(--text);
+}
+
+.radar-shape {
+  fill: color-mix(in srgb, var(--c) 16%, transparent);
+  stroke: var(--c);
+  stroke-width: 2px;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+  transform-origin: center;
+  animation: radar-in 0.7s var(--spring) backwards;
+}
+
+.radar-dot {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  margin: -5px;
+  border-radius: 50%;
+  background: var(--c);
+  box-shadow: 0 0 0 2px var(--solid);
+  transition: scale 0.3s var(--spring);
+}
+
+.radar-dot[data-on] {
+  scale: 1.5;
+}
+
+/* A name grows outward from the tip of its spoke. */
+.radar-axis {
+  position: absolute;
+  left: calc(50% + var(--x) * (var(--r) + 8px));
+  top: calc(50% + var(--y) * (var(--r) + 8px));
+  translate: calc((var(--x) - 1) * 50%) calc((var(--y) - 1) * 50%);
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--muted);
+  transition: background-color 0.2s;
+}
+
+.radar-axis span {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  font-family: var(--display);
+  font-size: 15px;
+}
+
+.radar-axis[data-on] {
+  color: var(--text);
+  background: var(--surface-2);
+}
+
+.radar-read {
+  min-height: calc(var(--rows) * 1.55em);
+  text-align: center;
+}
+
+@keyframes radar-in {
+  from {
+    transform: scale(0.2);
+    opacity: 0;
+  }
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  font-size: 13.5px;
+  font-weight: 700;
+}
+
+.legend .mid::before {
+  width: 16px;
+  height: 0;
+  border-top: 2px dashed var(--dim);
+  border-radius: 0;
+  background: none;
+  translate: 0 -4px;
+}
+
+.legend span::before {
+  content: "";
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--c);
+}
+
+/* ---------- The model page: a hundred calls, right ones lit (components/Proof.js) ---------- */
+
+.trials,
+.trials-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 26px;
+}
+
+.trials-row {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+}
+
+.trial {
+  display: grid;
+  grid-template-columns: minmax(112px, 1.05fr) minmax(0, 1fr);
+  gap: 20px;
+}
+
+.trial-dots {
+  position: relative;
+  aspect-ratio: 1;
+  container-type: inline-size;
+}
+
+.trial-dots i {
+  --lit: var(--accent);
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 8.2cqw;
+  height: 8.2cqw;
+  border-radius: 50%;
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px var(--line-2);
+  translate: calc(var(--x) * 10.2cqw) calc(var(--y) * -10.2cqw);
+  transition:
+    translate 0.8s var(--spring) calc(var(--n) * 3ms),
+    background-color 0.25s calc(var(--n) * 6ms),
+    box-shadow 0.25s calc(var(--n) * 6ms);
+  animation: pop 0.4s var(--spring) calc(var(--n) * 7ms) backwards;
+}
+
+.trial-dots i[data-on] {
+  background: var(--lit);
+  box-shadow: inset 0 0 0 max(1px, 0.8cqw) light-dark(oklch(from var(--lit) 0.6 c h), var(--lit));
+}
+
+.trial[data-coin] i {
+  --lit: var(--dim);
+}
+
+.trial h3 {
+  margin-bottom: 6px;
+}
+
+.trial-n .display {
+  display: block;
+  font-size: clamp(3.2rem, 5.4vw, 4.4rem);
+  font-weight: 850;
+  font-stretch: 128%;
+  letter-spacing: -0.05em;
+  line-height: 0.95;
+  color: light-dark(oklch(from var(--accent) 0.6 c h), var(--accent));
+}
+
+.trial[data-coin] .display {
+  color: var(--muted);
+}
+
+.trial-n > * {
+  transition: opacity 0.2s;
+}
+
+.trial-n[data-wait] > * {
+  opacity: 0;
+}
+
+.trial .tiny {
+  margin-top: 8px;
+}
+
+.trials-foot {
+  gap: 12px 16px;
+}
+
+.trials-foot p {
+  flex: 1 1 300px;
+}
+
+/* The headline fits on two lines when it may use a little more of the row. */
+.section-head:has(+ .trials) > div:first-child {
+  max-width: 900px;
+}
+
+.scores {
+  margin: 18px 0 10px;
+}
+
+.scores .stat-tile {
+  grid-template-rows: auto 1fr;
+  gap: 9px;
+}
+
+.metrics td:first-child {
+  white-space: normal;
+}
+
+.metrics small {
+  display: block;
+  font-size: 13px;
+}
+
+/* What it said (across) against what happened (up). */
+.proof {
+  gap: 16px;
+}
+
+#calibration .card-head {
+  flex-wrap: wrap;
+}
+
+#calibration h3 {
+  flex-basis: 210px; /* on a phone the switch goes under the title */
+}
+
+.reliab {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px;
+}
+
+.reliab > .table-wrap {
+  width: 100%;
+}
+
+.reliab > .stack {
+  flex: 1 1 210px;
+  align-content: center;
+}
+
+.reliab-plot {
+  flex: 1 1 380px;
+  display: grid;
+  gap: 32px;
+  max-width: 470px;
+  text-align: center;
+}
+
+.reliab-plane {
+  position: relative;
+  margin-left: 40px;
+  aspect-ratio: 1;
+  container-type: inline-size;
+}
+
+.reliab-plane > * {
+  position: absolute;
+}
+
+.reliab-plane svg {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.reliab-plane path {
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 1.5px;
+  stroke-dasharray: 5 5;
+  vector-effect: non-scaling-stroke;
+}
+
+.reliab-plane :is(.gx, .gy) {
+  font-style: normal;
+  font-size: 12px;
+  line-height: 1;
+  color: var(--dim);
+}
+
+.reliab-plane .gx {
+  top: 0;
+  bottom: -20px;
+  display: grid;
+  align-items: end;
+  justify-content: center;
+  width: 0;
+}
+
+.reliab-plane .gy {
+  left: -40px;
+  right: 0;
+  text-align: left;
+  translate: 0 50%;
+}
+
+.reliab-plane .gx::before,
+.reliab-plane .gy::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 20px 0;
+  border-left: 1px solid var(--line);
+}
+
+.reliab-plane .gy::before {
+  inset: 50% 0 auto 40px;
+  border-left: 0;
+  border-top: 1px solid var(--line);
+}
+
+.reliab-plane .perfect {
+  right: 5%;
+  top: 5%;
+  padding-bottom: 8px;
+  rotate: -45deg;
+  transform-origin: center;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.reliab-plane small {
+  left: 10px;
+  top: 10px;
+  max-width: 74px;
+  font-size: 12px;
+  line-height: 1.35;
+  text-align: left;
+  color: var(--dim);
+}
+
+.reliab-plane small + small {
+  inset: auto 10px 10px auto;
+  text-align: right;
+}
+
+.luck {
+  width: 12px;
+  margin-left: -6px;
+  border-radius: 6px;
+  background: color-mix(in oklab, light-dark(oklch(from var(--accent) 0.6 c h), var(--accent)) 34%, transparent);
+}
+
+/* A finger's worth of button around the dot, however small that is. */
+.bucket {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  translate: -50% 50%;
+  cursor: pointer;
+}
+
+.bucket::before {
+  content: "";
+  width: max(10px, var(--d) * 1cqw);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow:
+    inset 0 0 0 2px light-dark(oklch(from var(--accent) 0.6 c h), var(--accent)),
+    0 0 0 2px var(--solid);
+  transition: scale 0.3s var(--spring);
+}
+
+.bucket[data-few]::before {
+  background: var(--solid);
+}
+
+.bucket[data-on]::before {
+  scale: 1.2;
+}
+
+.reliab .chart-tip {
+  z-index: 6;
+  width: 168px;
+  text-align: left;
+  line-height: 1.4;
+  translate: -50% 0;
+}
+
+.reliab .chart-tip .display {
+  font-size: 1.2rem;
+}
+
+.reliab-say {
+  font-size: 15px;
+}
+
+/* One scale for every rating gap, the coin's half marked through all of them. */
+.gaps {
+  display: grid;
+  gap: 22px;
+  margin-top: 20px;
+}
+
+.gaps > span {
+  justify-self: start;
+  margin: -16px 0 0 var(--coin);
+  translate: -50% 0;
+}
+
+.gap {
+  position: relative;
+  height: 14px;
+  margin-top: 7px;
+}
+
+.gap::before {
+  content: "";
+  position: absolute;
+  inset: 6px 0;
+  border-radius: 1px;
+  background: var(--line);
+}
+
+.gap::after {
+  content: "";
+  position: absolute;
+  top: -5px;
+  bottom: -5px;
+  left: var(--coin);
+  border-left: 2px dotted var(--muted);
+}
+
+.gap i {
+  position: absolute;
+  top: 1px;
+  bottom: 1px;
+  border-radius: 6px;
+  background: color-mix(in oklab, light-dark(oklch(from var(--accent) 0.6 c h), var(--accent)) 34%, transparent);
+}
+
+.gap b {
+  position: absolute;
+  z-index: 1;
+  top: -1px;
+  width: 16px;
+  height: 16px;
+  margin-left: -8px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow:
+    inset 0 0 0 2px light-dark(oklch(from var(--accent) 0.6 c h), var(--accent)),
+    0 0 0 2px var(--solid);
+}
+
+.gap[data-coin] b {
+  background: var(--solid);
+}
+
+/* What the model does, in order. */
+.pipeline {
+  display: grid;
+  list-style: none;
+  counter-reset: step;
+}
+
+.pipeline li {
+  position: relative;
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+  gap: 8px 24px;
+  padding: 0 0 24px 54px;
+  counter-increment: step;
+}
+
+.pipeline li:last-child {
+  padding-bottom: 0;
+}
+
+.pipeline li::before {
+  content: counter(step);
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  font-family: var(--display);
+  font-weight: 800;
+  color: var(--on);
+  background: var(--accent);
+}
+
+.pipeline li:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  left: 17px;
+  top: 38px;
+  bottom: 2px;
+  border-left: 2px dotted var(--line-2);
+}
+
+.pipeline h4 {
+  margin-bottom: 6px;
+  font-family: var(--display);
+  font-size: 1.05rem;
+  font-weight: 750;
+}
+
+/* On a phone the three hundreds stay side by side, so a new draw can be compared without scrolling; what they stand for
+   goes underneath. */
+@media (max-width: 720px) {
+  .trials-row {
+    grid-template-columns: repeat(auto-fit, minmax(80px, 1fr));
+    gap: 10px 14px;
+  }
+
+  .trial,
+  .trial > div:not(.trial-dots) {
+    display: contents;
+  }
+
+  .trial-dots {
+    grid-row: 1;
+  }
+
+  .trial h3 {
+    grid-row: 2;
+    margin: 0;
+    font-size: 14px;
+    font-stretch: 88%;
+  }
+
+  .trial-n {
+    grid-row: 3;
+    line-height: 1.3;
+  }
+
+  .trial-n .display {
+    margin-bottom: 6px;
+    font-size: 2.5rem;
+  }
+
+  .trial .tiny {
+    grid-column: 1 / -1;
+    margin: 0;
+  }
+
+  .trial .tiny::before {
+    content: attr(data-name) ": ";
+    font-weight: 700;
+  }
+
+  .metrics :is(th, td) {
+    padding-inline: 0 8px;
+  }
+
+  .metrics :is(th, td):last-child {
+    padding-right: 0;
+  }
+
+  .pipeline li {
+    grid-template-columns: minmax(0, 1fr);
+    padding-left: 50px;
+  }
+}
+
+/* ---------- News ---------- */
+
+.newsroom h2 {
+  margin-bottom: 8px;
+}
+
+/* One dot per story the team is in. */
+.mentions {
+  width: calc(var(--n) * 10px);
+  height: 10px;
+  color: var(--accent);
+  background: radial-gradient(circle closest-side, currentColor 76%, transparent 86%) 0 0 / 10px 10px;
+}
+
+[aria-pressed="true"] > .mentions {
+  color: inherit;
+}
+
+/* The front page: the lead story takes the whole width, the rest come in rows of three. */
+.front {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.front > [data-lead] {
+  grid-column: 1 / -1;
+  grid-template: none / minmax(0, 1.35fr) minmax(0, 1fr);
+}
+
+.ncard {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  overflow: hidden;
+  padding: 0;
+}
+
+/* A poster in the story's hue; the picture, if there is one, covers it. */
+.cover {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  aspect-ratio: 16 / 9;
+  background: var(--accent);
+}
+
+/* A halftone growing out of the corner: multiplied by a gradient, a soft dot's edge moves, and the contrast sharpens it. */
+.cover::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(closest-side, #888, #fff) 0 0 / 12px 12px,
+    linear-gradient(215deg, #909090, #fff 62%);
+  background-blend-mode: multiply;
+  filter: contrast(16);
+  mix-blend-mode: multiply;
+  opacity: 0.17;
+}
+
+.cover > * {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.cover text {
+  font-family: var(--display);
+  font-weight: 850;
+  fill: var(--on);
+}
+
+.cover img {
+  object-fit: cover;
+  transition:
+    scale 0.8s var(--ease),
+    opacity 0.3s;
+}
+
+.cover img[data-loading] {
+  opacity: 0;
+}
+
+.glow:hover .cover img {
+  scale: 1.05;
+}
+
+.ncard-body {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 16px 18px;
+}
+
+[data-lead] .ncard-body {
+  justify-content: center;
+  gap: 14px;
+  padding: 24px 30px;
+}
+
+[data-lead] h2 {
+  font-size: clamp(1.5rem, 2.9vw, 2.3rem);
+}
+
+.ncard-body .chip {
+  margin-right: 6px;
+}
+
+/* A scoreline inside a headline. */
+.score {
+  padding: 0 0.28em 0.04em;
+  border-radius: 0.36em;
+  font-family: var(--display);
+  font-weight: 800;
+  white-space: nowrap;
+  color: var(--accent-ink);
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+}
+
+.ncard .stretch:focus-visible {
+  outline: none;
+}
+
+.ncard:has(.stretch:focus-visible) {
+  outline: 3px solid var(--accent-ink);
+  outline-offset: 3px;
+}
+
+.ncard-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font-weight: 700;
+}
+
+.ncard:not([data-lead]) .ncard-foot {
+  margin-top: auto;
+}
+
+.ncard-foot a {
+  margin: 0 -6px;
+  padding: 4px 6px;
+  color: var(--muted);
+}
+
+.ncard-foot > span {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  padding: 4px 0;
+}
+
+.more-news {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+  gap: 0 44px;
+}
+
+.more-news .grow > * {
+  display: block;
+}
+
+.more-news .eyebrow {
+  margin-right: 6px;
+  font-size: 13px;
+}
+
+@media (max-width: 960px) {
+  .front {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .front > [data-lead] {
+    grid-template: auto / minmax(0, 1fr);
+  }
+
+  [data-lead] .ncard-body {
+    padding: 18px;
+  }
+}
+
+@media (max-width: 720px) {
+  /* One line of buttons you can swipe. */
+  .newsroom .seg {
+    flex-wrap: nowrap;
+    margin: 0 -16px;
+    padding-inline: 16px;
+    max-width: none;
+    border-radius: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .newsroom .seg button {
+    flex: none;
+  }
+
+  .front {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  /* After the lead, small pictures beside the words. */
+  .ncard:not([data-lead]) {
+    grid-template: none / 112px minmax(0, 1fr);
+  }
+
+  .ncard:not([data-lead]) .cover {
+    aspect-ratio: auto;
+  }
+
+  .ncard:not([data-lead]) .ncard-body {
+    gap: 6px;
+    padding: 12px 14px;
+  }
+
+  .ncard:not([data-lead]) h3 {
+    font-size: 1rem;
+  }
+
+  .ncard:not([data-lead]) .ncard-foot > span {
+    display: none;
+  }
+}
+
+/* ---------- Loading, error, not found ---------- */
+
+.loading {
+  animation: vtFade 0.3s 0.12s backwards; /* a quick page never shows it */
+}
+
+.ghosts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 16px;
+}
+
+.ghosts[data-stacked] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* The page that's coming, as dots. The wave's light is fixed to the window, so one wave runs through every block. */
+.ghost {
+  position: relative;
+  border-radius: var(--r) 30px var(--r) var(--r);
+  corner-shape: round bevel round round;
+  background:
+    radial-gradient(circle closest-side, var(--line-2) 34%, transparent 42%) 0 0 / 16px 16px space,
+    var(--surface);
+  border: 1px solid var(--line);
+}
+
+.ghost::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  corner-shape: inherit;
+  background: linear-gradient(100deg, transparent 32%, var(--accent) 50%, transparent 68%) fixed 0 0 / 200vw 100vh;
+  mask: radial-gradient(circle closest-side, #000 76%, transparent 86%) 0 0 / 16px 16px space;
+  animation: wave 1.8s linear infinite;
+}
+
+/* In the heading's place: two lines, three on a phone. */
+.ghost.title {
+  --lines: 2;
+  width: min(100%, 620px);
+  height: calc(var(--lines) * 1.06 * clamp(2.05rem, 4.9vw, 3.7rem));
+  margin-bottom: 14px;
+  border: 0;
+  border-radius: 0;
+  background-color: transparent;
+}
+
+@keyframes wave {
+  from {
+    background-position: -200vw 0;
+  }
+}
+
+/* A poster beside the words, for pages that aren't there. */
+.state {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  gap: 28px 44px;
+  align-items: center;
+}
+
+.state .cover {
+  border-radius: var(--r) 30px var(--r) var(--r);
+  corner-shape: round bevel round round;
+}
+
+.state > :first-child {
+  display: grid;
+  justify-items: start;
+  gap: 18px;
+}
+
+.state h1 {
+  font-size: clamp(1.9rem, 3.9vw, 3rem);
+}
+
+/* Stamped on, a little crooked. */
+.cover .banned {
+  inset: 13% 7% auto auto;
+  width: auto;
+  height: auto;
+  padding: 0.02em 0.4em 0.1em;
+  border: 0.13em solid var(--text);
+  border-radius: 0.34em;
+  font-family: var(--display);
+  font-size: clamp(1.6rem, 4.2vw, 2.9rem);
+  font-weight: 850;
+  font-stretch: 120%;
+  rotate: -9deg;
+  color: var(--text);
+  background: var(--solid);
+  animation: stamp 0.45s var(--spring) 0.35s backwards;
+}
+
+@keyframes stamp {
+  from {
+    opacity: 0;
+    scale: 2.6;
+    rotate: 8deg;
+  }
+}
+
+.onward {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+}
+
+.onward a {
+  display: grid;
+  gap: 26px;
+  padding: 16px 18px;
+  border-radius: 18px;
+  font-family: var(--display);
+  font-size: 1.05rem;
+  font-weight: 750;
+  color: var(--on);
+  background: var(--accent);
+  transition: translate 0.35s var(--spring);
+}
+
+.onward a:hover {
+  translate: 0 -5px;
+}
+
+@media (max-width: 720px) {
+  .state {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .state .cover {
+    order: -1;
+  }
+
+  .ghost.title {
+    --lines: 3;
+  }
+}

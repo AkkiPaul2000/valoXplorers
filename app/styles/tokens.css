@@ -1,0 +1,151 @@
+/* "A hundred dots": every number here is a chance out of a hundred, so the dot is the unit of the whole look.
+   Each colour is written once as light-dark(day, night); <html data-theme> only flips color-scheme, and with
+   no choice saved the system decides. Tiles that carry dark artwork set color-scheme: dark and everything
+   inside them follows. */
+@property --accent {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #ff4655;
+}
+
+/* The accent, eased: the backdrop and header glide to a section's colour instead of jumping. */
+@property --glow {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #ff4655;
+}
+
+/* Team 1's chance, 0–100. Registered so the hero's split can animate to it. */
+@property --p {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 50;
+}
+
+@property --dot {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+/* The display font draws + − ± tiny, so those come from a bold system font. */
+@font-face {
+  font-family: Signs;
+  src: local("Arial Black"), local("Arial-Black"), local("Arial Bold"), local("Arial-BoldMT"), local("Roboto");
+  unicode-range: U+2B, U+B1, U+2212;
+  size-adjust: 84%;
+}
+
+:root {
+  color-scheme: light dark;
+
+  --bg: light-dark(#f4f6fd, #080a17);
+  --surface: light-dark(rgb(255 255 255 / 0.92), rgb(18 21 43 / 0.88));
+  --solid: light-dark(#ffffff, #12152b); /* surface without the see-through: sticky bars, sheets, tooltips */
+  --surface-2: light-dark(#eaeef9, #1c203d); /* wells: tracks, tiles, inputs */
+  --line: light-dark(rgb(24 30 74 / 0.1), rgb(190 200 255 / 0.11));
+  --line-2: light-dark(rgb(24 30 74 / 0.2), rgb(190 200 255 / 0.22));
+  --text: light-dark(#11142b, #f1f3ff);
+  --muted: light-dark(#4a506f, #a9afce);
+  --dim: light-dark(#5f6584, #868cb0);
+  --on: #0b0d1c; /* text on any bright fill, both themes */
+
+  /* Fills. As text, use the -ink version: same hue at a lightness that reads on the theme's surfaces. */
+  --red: #ff4655;
+  --orange: #ff8330;
+  --yellow: #ffc52e;
+  --lime: #a8e02f;
+  --mint: #1fd693;
+  --cyan: #22c7ea;
+  --blue: #5a8dff;
+  --violet: #9b7dff;
+  --pink: #ff66b3;
+  --t1: light-dark(#009fae, #00b5ad);
+  --t2: light-dark(#f0325a, #fb4d6d);
+  --win: light-dark(#12a56a, #1fc98a);
+  --loss: light-dark(#f04438, #ff6b5e);
+
+  --t1-ink: light-dark(oklch(from var(--t1) 0.5 c h), oklch(from var(--t1) 0.82 c h));
+  --t2-ink: light-dark(oklch(from var(--t2) 0.5 c h), oklch(from var(--t2) 0.78 c h));
+  --win-ink: light-dark(oklch(from var(--win) 0.5 c h), oklch(from var(--win) 0.82 c h));
+  --loss-ink: light-dark(oklch(from var(--loss) 0.5 c h), oklch(from var(--loss) 0.78 c h));
+  --yellow-ink: light-dark(oklch(from var(--yellow) 0.5 c h), oklch(from var(--yellow) 0.84 c h));
+  --orange-ink: light-dark(oklch(from var(--orange) 0.5 c h), oklch(from var(--orange) 0.8 c h));
+
+  --display: Signs, var(--font-display), system-ui, sans-serif;
+  --r: 20px;
+  --shadow: 0 1px 2px light-dark(rgb(36 44 110 / 0.06), rgb(0 0 0 / 0.4)), 0 22px 44px -26px light-dark(rgb(36 44 110 / 0.32), rgb(0 0 0 / 0.9));
+  --shadow-up: 0 2px 4px light-dark(rgb(36 44 110 / 0.08), rgb(0 0 0 / 0.4)), 0 30px 54px -24px light-dark(rgb(36 44 110 / 0.42), rgb(0 0 0 / 0.95));
+  --dots: radial-gradient(circle closest-side, currentColor 58%, transparent 64%); /* halftone, in the element's text colour */
+  --spring: cubic-bezier(0.3, 1.5, 0.5, 1);
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+/* Rooms: every section owns a hue. The page takes it from the lit nav link; a block with data-room borrows
+   it, so on the home page a section's colour tells you where it leads. */
+[data-room="home"],
+.nav [href="/"] {
+  --accent: var(--red);
+}
+
+:root:has(.nav [href="/matches"][aria-current]),
+[data-room="matches"],
+.nav [href="/matches"] {
+  --accent: var(--orange);
+}
+
+:root:has(.nav [href="/events"][aria-current]),
+[data-room="events"],
+.nav [href="/events"] {
+  --accent: var(--yellow);
+}
+
+:root:has(.nav [href="/pickem"][aria-current]),
+[data-room="pickem"],
+.nav [href="/pickem"] {
+  --accent: var(--pink);
+}
+
+:root:has(.nav [href="/betting"][aria-current]),
+[data-room="betting"],
+.nav [href="/betting"] {
+  --accent: var(--mint);
+}
+
+:root:has(.nav [href="/news"][aria-current]),
+[data-room="news"],
+.nav [href="/news"] {
+  --accent: var(--blue);
+}
+
+:root:has(.nav [href="/players"][aria-current]),
+[data-room="players"],
+.nav [href="/players"] {
+  --accent: var(--violet);
+}
+
+:root:has(.nav [href="/rankings"][aria-current]),
+[data-room="rankings"],
+.nav [href="/rankings"] {
+  --accent: var(--cyan);
+}
+
+:root:has(.nav [href="/model"][aria-current]),
+[data-room="model"],
+.nav [href="/model"] {
+  --accent: var(--lime);
+}
+
+:root,
+[data-room],
+.nav a {
+  --accent-ink: light-dark(oklch(from var(--accent) 0.5 c h), oklch(from var(--accent) 0.82 c h));
+}

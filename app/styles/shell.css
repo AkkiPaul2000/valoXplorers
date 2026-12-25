@@ -1,0 +1,532 @@
+/* Everything around the page: the dot field, header, navigation, ticker and footer. */
+
+/* ---------- Backdrop: two washes of the section's colour under a canvas of dots (components/backdrop.js) ---------- */
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  --gap: 17px;
+  --glow: var(--accent);
+  transition: --glow 0.9s var(--ease);
+}
+
+.backdrop::before,
+.backdrop::after {
+  content: "";
+  position: absolute;
+  width: 96vmax;
+  height: 78vmax;
+  border-radius: 50%;
+}
+
+.backdrop::before {
+  top: -46vmax;
+  right: -26vmax;
+  background: radial-gradient(
+    closest-side,
+    light-dark(color-mix(in oklab, var(--glow) 34%, transparent), color-mix(in oklab, var(--glow) 30%, transparent)),
+    transparent
+  );
+}
+
+.backdrop::after {
+  bottom: -48vmax;
+  left: -36vmax;
+  background: radial-gradient(
+    closest-side,
+    light-dark(color-mix(in oklab, var(--blue) 20%, transparent), color-mix(in oklab, var(--violet) 24%, transparent)),
+    transparent
+  );
+}
+
+/* The quiet dots are its background; the figure's dots are drawn in its text colour. */
+.backdrop canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background: radial-gradient(circle, light-dark(rgb(40 50 130 / 0.26), rgb(170 182 255 / 0.22)) 0.8px, transparent 1.3px) 0 0 / var(--gap) var(--gap);
+  color: light-dark(color-mix(in oklab, var(--glow) 62%, transparent), color-mix(in oklab, var(--glow) 72%, transparent));
+}
+
+/* No margin for the figure to live in below this width, so it goes quiet behind the text. */
+@media (max-width: 1100px) {
+  .backdrop canvas {
+    opacity: 0.4;
+  }
+}
+
+/* Off screen until the keyboard reaches it: jumps past the header and ticker. */
+.skip {
+  position: fixed;
+  top: 12px;
+  left: 12px;
+  z-index: 50;
+}
+
+.skip:not(:focus) {
+  translate: 0 -80px;
+}
+
+main:focus {
+  outline: none;
+}
+
+/* ---------- Header ---------- */
+
+/* Full-width band with a fade, so content scrolling up doesn't show through around the floating bar. */
+.site-header {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  padding: 10px 16px 8px;
+  background: linear-gradient(to bottom, var(--bg) 0%, color-mix(in srgb, var(--bg) 82%, transparent) 70%, transparent);
+  --glow: var(--accent);
+  transition: --glow 0.6s var(--ease);
+}
+
+.navbar {
+  position: relative;
+  max-width: 1208px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 60px;
+  padding: 0 10px 0 16px;
+  border-radius: var(--r);
+  background: color-mix(in srgb, var(--solid) 95%, transparent);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-family: var(--display);
+  font-size: 1.16rem;
+  font-weight: 850;
+  font-stretch: 118%;
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+}
+
+.brand svg {
+  transition: transform 0.6s var(--spring);
+}
+
+.brand:hover svg {
+  transform: rotate(-14deg) scale(1.16);
+}
+
+.nav {
+  position: relative;
+  display: flex;
+  gap: 2px;
+  margin-left: auto;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.nav a,
+.nav button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 8px;
+  border: 0;
+  border-radius: 13px;
+  background: none;
+  color: var(--muted);
+  font-family: var(--display);
+  font-weight: 650;
+  font-size: 13.5px;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    color 0.2s,
+    background-color 0.2s;
+}
+
+.nav a svg {
+  flex-shrink: 0;
+  transition: transform 0.4s var(--spring);
+}
+
+.nav a:hover {
+  color: var(--accent-ink);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+
+.nav a:hover svg {
+  transform: translateY(-2px) rotate(-8deg) scale(1.12);
+}
+
+.nav a[aria-current] {
+  color: var(--on);
+  background: var(--accent);
+}
+
+/* These bars scroll, which would cut an outer focus ring off. */
+.nav :focus-visible,
+.subnav :focus-visible {
+  outline-color: currentColor;
+  outline-offset: -3px;
+}
+
+/* Where anchors are supported the lit pill is one element that slides from link to link. */
+@supports (anchor-name: --here) {
+  .nav > a[aria-current] {
+    anchor-name: --here;
+    background: none;
+  }
+
+  .nav::before {
+    content: "";
+    position: absolute;
+    position-anchor: --here;
+    top: anchor(top);
+    left: anchor(left);
+    right: anchor(right);
+    bottom: anchor(bottom);
+    border-radius: 13px;
+    background: var(--glow);
+    transition:
+      left 0.5s var(--spring),
+      right 0.5s var(--spring);
+  }
+}
+
+/* The phone tab bar's "More" sheet. */
+.nav .more,
+.more-sheet {
+  display: none;
+}
+
+/* ---------- Theme switch: a little sky with a sun that sets ---------- */
+
+.theme {
+  position: relative;
+  flex-shrink: 0;
+  width: 62px;
+  height: 34px;
+  border: 1px solid var(--line-2);
+  border-radius: 99px;
+  background: light-dark(#d5e6ff, #232855);
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.theme::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  color: light-dark(#ffffff, #aeb9ff);
+  background: var(--dots) 0 0 / 8px 8px;
+  mask: linear-gradient(to top, #000, transparent 85%);
+}
+
+.theme i {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  color: var(--on);
+  background: light-dark(var(--yellow), #e6e9ff);
+  box-shadow: 0 2px 6px rgb(10 14 50 / 0.3);
+  transition: translate 0.5s var(--spring);
+}
+
+[data-theme="dark"] .theme i {
+  translate: 28px 0;
+}
+
+.theme svg {
+  grid-area: 1 / 1;
+  transition:
+    rotate 0.5s var(--spring),
+    scale 0.4s;
+}
+
+[data-theme="dark"] .theme .sun,
+[data-theme="light"] .theme .moon {
+  rotate: 90deg;
+  scale: 0;
+}
+
+.theme:hover i {
+  scale: 1.08;
+}
+
+/* ---------- Ticker: live matches, then the latest results, scrolling ---------- */
+
+.ticker {
+  position: relative;
+  z-index: 1;
+  height: 36px;
+  overflow: hidden;
+  mask-image: linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent);
+}
+
+.ticker-track {
+  display: flex;
+  width: max-content;
+  height: 100%;
+  animation: marquee 90s linear infinite;
+}
+
+.ticker:hover .ticker-track,
+.ticker:focus-within .ticker-track {
+  animation-play-state: paused;
+}
+
+.ticker-track > span {
+  display: flex;
+}
+
+.tick {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 20px;
+  font-size: 13px;
+  white-space: nowrap;
+  transition: background-color 0.2s;
+}
+
+.tick::after {
+  content: "";
+  position: absolute;
+  right: -2px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--line-2);
+}
+
+.tick:hover {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+.tick > b:first-child {
+  padding: 2px 7px;
+  border-radius: 99px;
+  font-family: var(--display);
+  font-size: 11px;
+  color: var(--muted);
+  background: var(--surface-2);
+}
+
+.tick > b.live {
+  color: var(--on);
+  background: var(--red);
+}
+
+@keyframes marquee {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+/* ---------- Trails and section jumps ---------- */
+
+.crumbs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin-bottom: -18px;
+  font-size: 13px;
+  color: var(--dim);
+}
+
+.crumbs a {
+  padding: 3px 0;
+  color: var(--muted);
+  transition: color 0.2s;
+}
+
+.crumbs a:hover {
+  color: var(--accent-ink);
+}
+
+.crumbs [aria-current] {
+  color: var(--text);
+  font-weight: 700;
+}
+
+.subnav {
+  position: sticky;
+  top: 84px;
+  z-index: 15;
+  display: flex;
+  gap: 2px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  width: fit-content;
+  max-width: 100%;
+  padding: 5px;
+  border-radius: 17px;
+  background: var(--solid);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
+  scroll-target-group: auto;
+}
+
+.subnav a {
+  padding: 8px 13px;
+  border-radius: 12px;
+  color: var(--muted);
+  font-family: var(--display);
+  font-weight: 650;
+  font-size: 13.5px;
+  white-space: nowrap;
+  transition:
+    color 0.2s,
+    background-color 0.2s;
+}
+
+.subnav a:hover {
+  color: var(--accent-ink);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+
+/* ---------- Footer ---------- */
+
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 28px;
+  padding: 36px 16px 52px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 13.5px;
+}
+
+.footer-links {
+  display: grid;
+  grid-template-columns: repeat(2, auto);
+  gap: 4px 32px;
+  align-content: start;
+}
+
+.footer-links a {
+  padding: 3px 0;
+  color: var(--muted);
+  font-weight: 650;
+  transition: color 0.2s;
+}
+
+.footer-links a:hover {
+  color: var(--accent-ink);
+}
+
+/* ---------- Narrow desktops: icons only, except where you are ---------- */
+
+@media (min-width: 721px) and (max-width: 1230px) {
+  .nav a:not([aria-current]) span {
+    display: none;
+  }
+}
+
+/* ---------- Phones: a labelled tab bar in thumb reach, the rest behind "More" ---------- */
+
+@media (max-width: 720px) {
+  /* The tab bar covers this much: what you tab to stops above it. */
+  html {
+    scroll-padding-bottom: 96px;
+  }
+
+  body {
+    padding-bottom: calc(88px + env(safe-area-inset-bottom));
+  }
+
+  .backdrop {
+    --gap: 15px;
+  }
+
+  .navbar {
+    background: var(--solid);
+    justify-content: space-between;
+  }
+
+  .nav {
+    position: fixed;
+    left: 8px;
+    right: 8px;
+    bottom: calc(8px + env(safe-area-inset-bottom));
+    z-index: 30;
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 4px;
+    padding: 6px;
+    overflow: visible;
+    border-radius: 22px;
+    background: var(--solid);
+    border: 1px solid var(--line-2);
+    box-shadow: var(--shadow-up);
+  }
+
+  .nav > a,
+  .nav .more {
+    display: grid;
+    justify-items: center;
+    gap: 3px;
+    padding: 8px 2px 6px;
+    border-radius: 16px;
+    font-size: 11px;
+  }
+
+  .nav > a:not([data-tab]) {
+    display: none;
+  }
+
+  .nav::before {
+    border-radius: 16px;
+  }
+
+  .nav .more[data-on] {
+    color: var(--on);
+    background: var(--accent);
+  }
+
+  /* The pill has nowhere to go when the current section lives in the sheet. */
+  .nav:has(.more[data-on])::before {
+    display: none;
+  }
+
+  .more-sheet:popover-open {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    inset: auto 8px calc(84px + env(safe-area-inset-bottom)) 8px;
+    width: auto;
+    margin: 0;
+    padding: 10px;
+    border: 1px solid var(--line-2);
+    border-radius: 22px;
+    color: var(--text);
+    background: var(--solid);
+    box-shadow: var(--shadow-up);
+    animation: vtRise 0.3s var(--spring);
+  }
+
+  .more-sheet a {
+    padding: 14px;
+    font-size: 15px;
+    background: color-mix(in srgb, var(--accent) 14%, transparent);
+    color: var(--accent-ink);
+  }
+}

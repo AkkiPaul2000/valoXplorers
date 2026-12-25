@@ -1,0 +1,1194 @@
+/* Player cards, podiums, and player, team and ranking pages. */
+
+/* ---------- Player card: a dark foil in both themes, coloured by the player's main agent ----------
+   It's shown from 110px (a podium on a phone) to 300px wide (a profile), so sizes follow the card: 1cqi is 1% of it. */
+
+.pcard {
+  color-scheme: dark;
+  container-type: inline-size;
+  position: relative;
+  display: block;
+  aspect-ratio: 3 / 4.25;
+  border-radius: 22px 38px 22px 22px;
+  corner-shape: round bevel round round;
+  overflow: hidden;
+  isolation: isolate;
+  color: #fff;
+  /* The agent's colours, or a dark shade of the role's when there's no agent to take them from. */
+  --foil: var(--c1, color-mix(in oklab, var(--role) 50%, #0a0c1c));
+  background:
+    linear-gradient(180deg, transparent 42%, #0a0c1c 82%), radial-gradient(130% 82% at 62% 6%, color-mix(in oklab, var(--foil) 92%, #fff), transparent 66%),
+    linear-gradient(160deg, color-mix(in oklab, var(--foil) 72%, #0a0c1c), color-mix(in oklab, var(--c2, var(--foil)) 58%, #0a0c1c));
+  border: 2px solid color-mix(in oklab, var(--tier, #ff4655) 80%, transparent);
+  box-shadow: 0 26px 44px -26px color-mix(in oklab, var(--tier, #ff4655) 62%, #000);
+  transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+  transition:
+    transform 0.5s var(--spring),
+    box-shadow 0.3s;
+}
+
+/* Halftone in the agent's colour, thinning out toward the stats. */
+.pcard::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  color: rgb(255 255 255 / 0.5);
+  background: var(--dots) 0 0 / 11px 11px;
+  mask: linear-gradient(200deg, #000, transparent 48%);
+}
+
+.pcard:hover {
+  box-shadow: 0 34px 60px -22px color-mix(in oklab, var(--tier, #ff4655) 85%, #000);
+}
+
+/* The role's sign behind everything, so a card is a card while its pictures are on their way. */
+.pcard-emblem {
+  position: absolute;
+  top: 17%;
+  left: 24%;
+  z-index: -1;
+  width: 52%;
+  height: auto;
+  opacity: 0.2;
+}
+
+.pcard-agent {
+  inset: -4% auto auto 16% !important;
+  width: 133% !important;
+  height: auto !important;
+  aspect-ratio: 1.1;
+  z-index: -1;
+  opacity: 0.5;
+  mask-image: linear-gradient(to bottom, #000 40%, transparent 92%);
+}
+
+/* Without a photo the agent's art moves forward a little, so the face in front has company. */
+.pcard:not(.has-photo) .pcard-agent {
+  opacity: 0.7;
+}
+
+.pcard-top {
+  position: absolute;
+  top: 5.5cqi;
+  left: 7cqi;
+  right: 8cqi;
+  z-index: 3;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+}
+
+.pcard-score b {
+  display: block;
+  font-family: var(--display);
+  font-variant-numeric: normal;
+  font-size: 19.5cqi;
+  font-weight: 850;
+  font-stretch: 118%;
+  letter-spacing: -0.05em;
+  line-height: 0.92;
+  text-shadow: 0 3px 16px rgb(0 0 0 / 0.55);
+}
+
+.pcard-score span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 6px;
+  padding: 3px 8px;
+  border-radius: 99px;
+  font-size: 11.5px;
+  font-weight: 700;
+  background: rgb(8 10 23 / 0.72);
+}
+
+.pcard-score i {
+  font-style: normal;
+}
+
+.pcard-top .logo {
+  margin-top: 6cqi;
+}
+
+/* Photos end in a straight cut at the chest: they fade out before it. */
+.pcard-photo {
+  position: absolute;
+  left: 18%;
+  bottom: 35%;
+  width: 64%;
+  height: auto;
+  aspect-ratio: 1;
+  object-fit: contain;
+  object-position: bottom;
+  mask-image: linear-gradient(#000 62%, transparent 96%);
+  transition: transform 0.5s var(--spring);
+}
+
+/* The agent face stand-in: smaller and higher, so the badge and name below leave it alone. It's a square cut from a
+   larger picture, so every side fades out. */
+.pcard-photo.face {
+  left: 28%;
+  bottom: 47%;
+  width: 49%;
+  mask: linear-gradient(90deg, transparent, #000 16% 84%, transparent), linear-gradient(transparent, #000 14% 72%, transparent);
+  mask-composite: intersect;
+}
+
+.pcard-photo.initial {
+  display: grid;
+  place-items: center;
+  font-family: var(--display);
+  font-size: 46cqi;
+  font-weight: 850;
+  font-stretch: 130%;
+  line-height: 1;
+}
+
+.pcard:has(> .initial) .pcard-emblem {
+  display: none;
+}
+
+.pcard:hover .pcard-photo {
+  transform: translateY(-5px) scale(1.05);
+}
+
+.pcard-info {
+  position: absolute;
+  inset: auto 0 0;
+  z-index: 1;
+  padding: 13cqi 5.5cqi 6cqi;
+  text-align: center;
+  background: linear-gradient(180deg, transparent, rgb(8 10 23 / 0.94) 42%);
+}
+
+.pcard .tier {
+  margin-bottom: 7px;
+  padding: 4px 9px 2px;
+}
+
+/* Names keep their own case: in capitals 0 and O look alike ("vo0kashu"). A long one gets smaller type, not a second line. */
+.pcard-name {
+  font-family: var(--display);
+  font-size: clamp(11.5px, calc(126cqi / var(--n)), max(10cqi, 15px));
+  font-weight: 800;
+  font-stretch: 112%;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+
+.pcard-name,
+.pcard-name small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pcard-name small {
+  display: block;
+  margin-top: 1px;
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0;
+  color: rgb(255 255 255 / 0.76);
+}
+
+.pcard-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1.8cqi;
+  margin-top: 3.6cqi;
+  padding-top: 3.6cqi;
+  border-top: 1px solid rgb(255 255 255 / 0.16);
+}
+
+.pcard-stats div {
+  display: grid;
+  font-size: 11.5px;
+  font-weight: 650;
+  line-height: 1.35;
+  color: rgb(255 255 255 / 0.7);
+}
+
+.pcard-stats b {
+  font-family: var(--display);
+  font-size: clamp(14px, 7.2cqi, 19px);
+  font-weight: 750;
+  line-height: 1.25;
+  color: #fff;
+}
+
+/* Two to a row on a phone: the text can't shrink with the card, so the photo moves up. */
+@container (max-width: 200px) {
+  .pcard-photo {
+    bottom: 40%;
+  }
+
+  .pcard-photo.face {
+    bottom: 49%;
+  }
+}
+
+/* On a podium on a phone: the score, the face and the name. */
+@container (max-width: 150px) {
+  .pcard-stats,
+  .pcard .tier,
+  .pcard-top .logo,
+  .pcard-score i {
+    display: none;
+  }
+
+  .pcard-photo {
+    bottom: 27%;
+  }
+
+  .pcard-photo.face {
+    bottom: 33%;
+  }
+}
+
+/* Foil: a rainbow of dots that follows the pointer. */
+.pcard-shine {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  opacity: 0;
+  mix-blend-mode: color-dodge;
+  background:
+    radial-gradient(circle at var(--mx, 50%) var(--my, 30%), rgb(255 255 255 / 0.35), transparent 40%),
+    linear-gradient(115deg, #ff4655, #ffc52e, #1fd693, #22c7ea, #9b7dff, #ff66b3) var(--mx, 50%) 0 / 220% 100%;
+  mask:
+    radial-gradient(circle at var(--mx, 50%) var(--my, 30%), #000, transparent 62%),
+    radial-gradient(circle closest-side, #000 60%, transparent 66%) 0 0 / 9px 9px;
+  mask-composite: intersect;
+  transition: opacity 0.3s;
+}
+
+.pcard:hover .pcard-shine {
+  opacity: 0.85;
+}
+
+.pcards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr));
+  gap: 18px;
+}
+
+/* One per role, on the home page: four fill the row. */
+@media (min-width: 721px) {
+  .pcards:has(> :last-child:nth-child(4)) {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
+/* The last column stays clear of the panel's cut corner. */
+.pros :is(th, td):last-child {
+  padding-right: 26px;
+}
+
+/* ---------- Places: gold, silver and bronze carry dark text in both themes ---------- */
+
+[data-place="1"] {
+  --medal: #ffcf4a;
+}
+
+[data-place="2"] {
+  --medal: light-dark(#cbd1ea, #dfe3f5);
+}
+
+[data-place="3"] {
+  --medal: #e7a46f;
+}
+
+.place {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  font-family: var(--display);
+  font-size: 14px;
+  font-weight: 750;
+  line-height: 1;
+  color: var(--dim);
+}
+
+.place:is([data-place="1"], [data-place="2"], [data-place="3"]) {
+  color: var(--on);
+  background: var(--medal);
+}
+
+/* The best three, standing on their steps. */
+.podium {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 250px));
+  justify-content: center;
+  align-items: end;
+  gap: 18px;
+}
+
+.podium > * {
+  display: grid;
+}
+
+.podium > :first-child {
+  order: 2;
+}
+
+.podium > :nth-child(2) {
+  order: 1;
+}
+
+.podium > :nth-child(3) {
+  order: 3;
+}
+
+.podium .card {
+  gap: 8px;
+  justify-items: center;
+  text-align: center;
+}
+
+.podium .hl {
+  font-size: 2rem;
+  line-height: 1;
+}
+
+.step {
+  display: grid;
+  place-content: start center;
+  height: 66px;
+  margin: 12px 7% 0;
+  padding-top: 12px;
+  border-radius: 16px 16px 0 0;
+  font-family: var(--display);
+  font-size: 1.8rem;
+  font-weight: 850;
+  line-height: 1;
+  color: var(--on);
+  background: var(--medal);
+  mask: linear-gradient(#000 calc(100% - 22px), transparent);
+}
+
+.step[data-place="1"] {
+  height: 106px;
+}
+
+.step[data-place="2"] {
+  height: 84px;
+}
+
+/* ---------- A plane of dots, one per player or team (components/DotMap.js) ---------- */
+
+.dotmap {
+  position: relative;
+  container-type: size;
+  touch-action: pan-y;
+}
+
+/* The link is a 26px box around its dot; only the picked one takes the pointer (the plane finds the nearest). */
+.dot {
+  position: absolute;
+  top: -13px;
+  left: -13px;
+  width: 26px;
+  height: 26px;
+  pointer-events: none;
+  transition:
+    translate 0.9s var(--ease) calc(var(--n) * 7ms),
+    opacity 0.3s;
+}
+
+/* By day the brighter hues need to come down a step to show on white. */
+.dot::before,
+.pmap .legend span::before {
+  background: light-dark(oklch(from var(--c) calc(l * 0.84) c h), var(--c));
+}
+
+.dot::before {
+  content: "";
+  position: absolute;
+  inset: calc(50% - var(--d) / 2);
+  border-radius: 50%;
+  box-shadow: 0 0 0 1.5px var(--solid);
+  transition: scale 0.3s var(--spring);
+}
+
+.dot[data-faint] {
+  opacity: 0.16;
+}
+
+.dot[data-on] {
+  z-index: 3;
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.dot[data-on]::before {
+  scale: 1.8;
+}
+
+.dot:focus-visible {
+  outline: none;
+}
+
+.dot:focus-visible::before {
+  outline: 3px solid var(--accent-ink);
+  outline-offset: 2px;
+}
+
+.dot > b {
+  position: absolute;
+  top: 50%;
+  left: calc(50% + var(--d) / 2 + 4px);
+  translate: 0 -50%;
+  font-size: 12px;
+  line-height: 1;
+  white-space: nowrap;
+  text-shadow:
+    0 0 3px var(--solid),
+    0 0 3px var(--solid),
+    0 0 3px var(--solid);
+  animation: vtFade 0.4s 0.7s backwards;
+}
+
+.dot > b[data-side="left"] {
+  left: auto;
+  right: calc(50% + var(--d) / 2 + 4px);
+}
+
+.dot[data-on] > b {
+  visibility: hidden;
+}
+
+.dot .chart-tip {
+  top: auto;
+  bottom: calc(100% + 2px);
+  left: 50%;
+  display: grid;
+  gap: 2px;
+  width: max-content;
+  max-width: 208px;
+  transform: none;
+  translate: calc(-50% + var(--shift)) 0;
+  animation: vtFade 0.15s;
+}
+
+.dot .chart-tip[data-under] {
+  top: calc(100% + 2px);
+  bottom: auto;
+}
+
+.dot .chart-tip strong {
+  font-family: var(--display);
+  font-size: 15px;
+  line-height: 1.2;
+}
+
+.dot .chart-tip small {
+  margin-bottom: 3px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.dot .chart-tip span {
+  display: flex;
+  justify-content: space-between;
+  gap: 18px;
+  color: var(--muted);
+}
+
+.dot .chart-tip span b {
+  color: var(--text);
+}
+
+.dot .chart-tip em {
+  display: none;
+}
+
+/* With a mouse the picked dot's link reaches as far as the plane looks for it (REACH), so a click always lands on it. */
+@media (hover: hover) {
+  .dot[data-on]::after {
+    content: "";
+    position: absolute;
+    inset: -24px;
+  }
+}
+
+/* With a finger the details themselves are the way in. */
+@media (hover: none) {
+  .dot .chart-tip {
+    pointer-events: auto;
+  }
+
+  .dot .chart-tip em {
+    display: block;
+    margin-top: 5px;
+    font-style: normal;
+    font-weight: 700;
+    color: var(--accent-ink);
+  }
+}
+
+/* ---------- The map of every pro ---------- */
+
+.finder {
+  flex: 1;
+  justify-content: flex-end;
+}
+
+.finder .search {
+  flex: 0 1 260px;
+}
+
+.finder .input {
+  width: 100%;
+}
+
+.roles {
+  justify-self: start;
+}
+
+.pmap {
+  display: grid;
+  gap: 12px;
+}
+
+.asks {
+  display: flex;
+  gap: 8px;
+  margin: 0 -22px 4px;
+  padding: 0 22px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.asks .chip {
+  --c: var(--accent);
+  flex-shrink: 0;
+  padding: 7px 13px;
+  border: 0;
+  font-size: 13.5px;
+  cursor: pointer;
+  transition:
+    scale 0.3s var(--spring),
+    background-color 0.2s;
+}
+
+.asks .chip:hover {
+  background: color-mix(in srgb, var(--c) 28%, transparent);
+}
+
+.asks .chip:active {
+  scale: 0.94;
+}
+
+.asks .chip[aria-pressed="true"] {
+  color: var(--on);
+  background: var(--c);
+}
+
+.pmap .axis {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-weight: 700;
+}
+
+.pmap .axis.end {
+  margin-left: auto;
+}
+
+.pmap .dotmap {
+  height: min(560px, 62svh);
+  margin: 0 4px 26px 40px;
+}
+
+.scale i {
+  position: absolute;
+  font-style: normal;
+}
+
+.scale span {
+  position: absolute;
+  font-size: 12px;
+  white-space: nowrap;
+  color: var(--dim);
+}
+
+.scale .tx {
+  top: 0;
+  bottom: 0;
+  border-left: 1px solid var(--line);
+}
+
+.scale .tx span {
+  top: calc(100% + 6px);
+  translate: -50% 0;
+}
+
+.scale .ty {
+  left: 0;
+  right: 0;
+  border-top: 1px solid var(--line);
+}
+
+.scale .ty span {
+  right: calc(100% + 8px);
+  translate: 0 -50%;
+}
+
+/* The medians, sliding along when the players or the stats change. */
+.scale .mx,
+.scale .my {
+  top: 0;
+  left: 0;
+  transition: translate 0.9s var(--ease);
+}
+
+.scale .mx {
+  bottom: 0;
+  border-left: 1.5px dashed var(--dim);
+}
+
+.scale .my {
+  right: 0;
+  border-top: 1.5px dashed var(--dim);
+}
+
+.scale .mx span {
+  top: 2px;
+  left: 6px;
+}
+
+.scale .my span {
+  right: 2px;
+  bottom: 4px;
+}
+
+.scale :is(.mx, .my) span {
+  font-weight: 700;
+  color: var(--muted);
+}
+
+/* ---------- The regions on one Elo axis: rows touch, so the grid lines run through ---------- */
+
+.regions {
+  display: grid;
+}
+
+.region {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+  align-items: center;
+}
+
+.region > :first-child {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 24px 8px 0;
+  transition: color 0.2s;
+}
+
+.region > a:hover,
+.region:has([data-on]) > a {
+  color: var(--accent-ink);
+}
+
+.region .dotmap {
+  height: 46px;
+}
+
+/* Each strip is a layer of its own: the one showing details goes on top. */
+.region .dotmap:has([data-on]) {
+  z-index: 2;
+}
+
+.region > .scale {
+  position: relative;
+  height: 34px;
+}
+
+.region > .scale .tx {
+  top: auto;
+  height: 6px;
+}
+
+.region > .scale .tx span {
+  top: auto;
+  bottom: calc(100% + 1px);
+}
+
+.scale .mid {
+  top: 5px;
+  bottom: 5px;
+  width: 4px;
+  margin-left: -2px;
+  border-radius: 2px;
+  background: var(--muted);
+}
+
+:not([data-apart]) + .region[data-apart] {
+  margin-top: 18px;
+}
+
+.regions > p {
+  max-width: 820px;
+  margin-top: 16px;
+  text-wrap: pretty;
+}
+
+/* ---------- Profiles ---------- */
+
+/* The matches that shaped a rating, beside its chart. */
+.moments {
+  display: grid;
+  align-content: center;
+}
+
+.moments .grow > * {
+  display: block;
+}
+
+/* Map tiles on a team page: the art may be missing, so there's a colour underneath. */
+.maptile.pool {
+  min-height: 214px;
+  background: linear-gradient(200deg, color-mix(in oklab, var(--accent) 46%, #12152b), #12152b 72%);
+}
+
+/* Two to a row here: with an odd number, the map they play most takes a whole one. */
+@media (min-width: 961px) {
+  .maptile.pool:first-child:nth-last-child(odd) {
+    grid-column: 1 / -1;
+  }
+}
+
+.phero {
+  display: grid;
+  grid-template-columns: minmax(240px, 300px) minmax(0, 1fr);
+  gap: 34px;
+  align-items: center;
+}
+
+.phero > :last-child {
+  container-type: inline-size;
+}
+
+/* As large as the space allows for a name of --n letters. */
+.phero-name {
+  margin-top: 6px;
+  font-size: clamp(1.4rem, calc(128cqw / var(--n)), 4.8rem);
+  overflow-wrap: anywhere;
+}
+
+/* What kind of player this is, in one line. */
+.read {
+  max-width: 620px;
+  font-size: 17px;
+  line-height: 1.45;
+}
+
+.read b {
+  display: block;
+  color: light-dark(oklch(from var(--c) 0.6 c h), var(--c));
+  margin-bottom: 4px;
+  font-family: var(--display);
+  font-size: 1.6rem;
+  font-weight: 800;
+  font-stretch: 118%;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+
+/* One player among everyone in the same role. The dots take whatever height the radar beside them leaves. */
+.among {
+  display: flex;
+  flex-direction: column;
+}
+
+.peers {
+  flex: 1;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: 14px;
+}
+
+.peers-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+  gap: 8px;
+}
+
+.peers-stats .stat-tile {
+  padding: 12px;
+  border: 0;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    scale 0.3s var(--spring),
+    background-color 0.2s;
+}
+
+.peers-stats .stat-tile:hover {
+  background: color-mix(in srgb, var(--accent) 16%, var(--surface-2));
+}
+
+.peers-stats .stat-tile:active {
+  scale: 0.95;
+}
+
+.peers-stats [aria-pressed="true"] {
+  box-shadow: inset 0 0 0 2px var(--accent-ink);
+}
+
+.peers-stats b {
+  font-size: 1.45rem;
+}
+
+.swarm {
+  min-height: 170px;
+  margin: 6px 6px 26px;
+}
+
+.swarm .scale .tx {
+  top: auto;
+  height: 6px;
+}
+
+.swarm .dot:not([data-me], [data-on])::before {
+  opacity: 0.42;
+}
+
+.dot[data-me] {
+  z-index: 2;
+}
+
+.dot[data-me]::before {
+  scale: 1.5;
+}
+
+/* A line down from this player's dot to the name: inside the crowd there's no room for it. */
+.scale .who {
+  top: 50%;
+  bottom: 0;
+  left: 0;
+  z-index: 1;
+  border-left: 2px solid light-dark(oklch(from var(--c) calc(l * 0.84) c h), var(--c));
+  transition: translate 0.9s var(--ease);
+}
+
+.scale .who span {
+  bottom: -2px;
+  left: 7px;
+  font-family: var(--display);
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--text);
+}
+
+.scale .who[data-left] span {
+  left: auto;
+  right: 9px;
+}
+
+/* An agent's tile is as wide as its share of the maps played. */
+.agents {
+  display: flex;
+  gap: 10px;
+}
+
+.agent-tile {
+  color-scheme: dark;
+  position: relative;
+  display: grid;
+  align-content: end;
+  gap: 3px;
+  flex: var(--maps) 1 0;
+  min-width: min(146px, 20% - 8px); /* five always fit */
+  min-height: 250px;
+  padding: 14px;
+  border-radius: 18px;
+  overflow: hidden;
+  isolation: isolate;
+  color: var(--text);
+  background: linear-gradient(170deg, color-mix(in oklab, var(--c1, var(--accent)) 74%, #0b0d1c), #12152b 78%);
+}
+
+.agent-tile::before {
+  content: "";
+  position: absolute;
+  inset: 30% 0 0;
+  z-index: -1;
+  background: linear-gradient(transparent, rgb(8 10 23 / 0.9) 62%);
+}
+
+.agent-tile > .display {
+  font-size: 1.9rem;
+  font-weight: 850;
+  font-stretch: 118%;
+}
+
+.agent-tile .portrait {
+  inset: 0 -14% auto auto !important;
+  width: 210px !important;
+  height: 236px !important;
+  z-index: -2;
+  object-fit: cover;
+  object-position: top;
+}
+
+.agent-stats {
+  display: flex;
+  gap: 13px;
+  margin-top: 6px;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.agent-stats b {
+  display: block;
+  font-size: 14px;
+  line-height: 1.3;
+  color: var(--text);
+}
+
+/* Every placement as a medal or a number. */
+.shelf {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 10px 0 14px;
+}
+
+.shelf .place {
+  transition: scale 0.3s var(--spring);
+}
+
+.shelf .place:hover {
+  scale: 1.25;
+}
+
+/* Where they finished: a medal, or a plain badge that reads in both themes. */
+.finish {
+  --tier: var(--medal, var(--surface-2));
+  min-width: 58px;
+  padding: 4px 9px 2px;
+  justify-content: center;
+}
+
+.finish:not([data-place]) {
+  color: var(--text);
+}
+
+/* Teams over the years, the current one on top. */
+.career {
+  display: grid;
+}
+
+.career a {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 8px 0 8px 26px;
+  transition: translate 0.3s var(--spring);
+}
+
+.career a:hover {
+  translate: 4px 0;
+}
+
+.career a .grow > * {
+  display: block;
+}
+
+.career a::before {
+  content: "";
+  position: absolute;
+  left: 2px;
+  top: calc(50% - 6px);
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--line-2);
+}
+
+.career a[data-now]::before {
+  background: var(--win);
+}
+
+.career a + a::after {
+  content: "";
+  position: absolute;
+  left: 7px;
+  top: calc(-50% + 9px);
+  height: calc(100% - 18px);
+  border-left: 2px solid var(--line-2);
+}
+
+@media (max-width: 720px) {
+  .phero {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+  }
+
+  /* Small enough to leave the line about this player on the first screen. */
+  .phero .pcard {
+    width: min(220px, 100%);
+    margin: 0 auto;
+  }
+
+  .finder {
+    flex-basis: 100%;
+  }
+
+  .finder .search {
+    flex: 1;
+  }
+
+  .asks {
+    margin: 0 -18px 4px;
+    padding: 0 18px;
+  }
+
+  /* Low enough for both axis menus to stay on screen with the dots. */
+  .pmap .dotmap {
+    height: 52svh;
+  }
+
+  .pmap .axis.end {
+    order: -1;
+  }
+
+  /* Agents on top of each other: here it's the height that grows with the maps. */
+  .agents {
+    flex-direction: column;
+  }
+
+  .agent-tile {
+    flex: none;
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: 14px;
+    min-height: clamp(112px, calc(76px + var(--maps) * 9px), 260px);
+  }
+
+  .agent-tile::before {
+    inset: 0;
+    background: linear-gradient(90deg, rgb(8 10 23 / 0.8) 35%, transparent 80%);
+  }
+
+  .agent-tile > .display {
+    grid-row: span 2;
+    align-self: center;
+  }
+
+  .agent-stats {
+    grid-column: 1 / -1;
+  }
+
+  /* A smaller logo with the team's name beside it, and its last ten series on a line of their own. */
+  .thero > .row {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 4px 16px !important;
+  }
+
+  .thero .stack {
+    display: contents;
+  }
+
+  .thero .logo-orb {
+    --s: 76px !important;
+    grid-row: span 2;
+  }
+
+  .thero .eyebrow {
+    align-self: end;
+  }
+
+  .thero :is(.form, .grid) {
+    grid-column: 1 / -1;
+    flex-wrap: wrap;
+    margin-top: 12px;
+  }
+
+  .podium {
+    gap: 8px;
+  }
+
+  .podium .card {
+    padding: 14px 6px;
+  }
+
+  .podium .logo-orb {
+    --s: 60px !important;
+  }
+
+  .podium .hl {
+    font-size: 1.5rem;
+  }
+
+  .step {
+    margin-top: 8px;
+  }
+
+  .region {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* Thirteen lists on top of each other are a long way down: here they sit side by side, to swipe through. */
+  .lists {
+    grid: auto / auto-flow 88%;
+    align-items: start;
+    margin: 0 -16px;
+    padding: 0 16px 30px;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scroll-padding: 0 16px;
+  }
+
+  .lists > * {
+    scroll-snap-align: start;
+  }
+
+  .lists .list-row {
+    gap: 9px;
+  }
+
+  .region > :first-child {
+    padding: 8px 0 0;
+  }
+
+  .region > .scale {
+    height: 30px;
+  }
+
+  .region .dotmap {
+    height: 40px;
+  }
+
+  .pcards {
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 12px;
+  }
+
+  .pcards .pcard {
+    aspect-ratio: 3 / 5;
+  }
+
+  /* A lineup has five: the last card stands in the middle instead of beside a hole. */
+  @media (max-width: 500px) {
+    .pcards > :last-child:nth-child(odd) > .pcard {
+      grid-column: 1 / -1;
+      justify-self: center;
+      width: calc(50% - 6px);
+    }
+  }
+}

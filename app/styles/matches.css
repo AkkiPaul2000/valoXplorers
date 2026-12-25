@@ -1,0 +1,2340 @@
+/* Schedules, the match centre and the veto lab. */
+
+/* ---------- Heroes ---------- */
+
+.mhero {
+  overflow: hidden;
+  isolation: isolate;
+  padding: 26px;
+}
+
+.mhero::before,
+.mhero::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+
+/* Tournament, team and player heroes: a wash of colour from the cut corner, breaking up into dots. */
+.mhero::before {
+  background: radial-gradient(
+    120% 130% at 100% 0%,
+    light-dark(color-mix(in oklab, var(--accent) 34%, transparent), color-mix(in oklab, var(--accent) 30%, transparent)),
+    transparent 62%
+  );
+}
+
+.mhero::after {
+  color: var(--accent);
+  background: var(--dots) 0 0 / 14px 14px;
+  mask: radial-gradient(90% 120% at 100% 0%, rgb(0 0 0 / 0.55), transparent 70%);
+}
+
+/* The arena: each side owns as much of the floor as its chance to win. */
+.arena {
+  animation: settle 1.5s var(--ease) 0.15s backwards;
+}
+
+.arena::before {
+  background: linear-gradient(
+    100deg,
+    light-dark(color-mix(in oklab, var(--t1) 21%, transparent), color-mix(in oklab, var(--t1) 25%, transparent)) calc(var(--p) * 1%),
+    light-dark(color-mix(in oklab, var(--t2) 19%, transparent), color-mix(in oklab, var(--t2) 25%, transparent)) 0
+  );
+}
+
+.arena::after {
+  color: light-dark(#ffffff, var(--bg));
+  background: var(--dots) 0 0 / 15px 15px;
+  mask: linear-gradient(100deg, transparent calc(var(--p) * 1% - 24%), #000 calc(var(--p) * 1%), transparent calc(var(--p) * 1% + 24%));
+}
+
+:is(.arena, .mhero-bar) :is(.chip, .tip) {
+  background: color-mix(in oklab, var(--c, var(--dim)) 14%, var(--solid));
+}
+
+/* By day, large teal text on a teal floor needs a step more depth to reach 3:1. */
+:is(.arena, .floor) .t1.big {
+  color: light-dark(oklch(from var(--t1) 0.56 c h), var(--t1));
+}
+
+@keyframes settle {
+  from {
+    --p: 50;
+  }
+}
+
+/* Event, title and time share one line over the arena: the title only repeats the names below, so it stays small. */
+.mhero-bar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px 20px;
+  font-size: 13.5px;
+  color: var(--muted);
+}
+
+.mhero-bar b {
+  color: var(--text);
+}
+
+.mhero-bar > a:hover b {
+  color: var(--accent-ink);
+}
+
+.mhero-bar > :last-child {
+  justify-content: flex-end;
+}
+
+.match-title {
+  text-align: center;
+  font-size: 1.05rem;
+  font-weight: 750;
+  font-stretch: 112%;
+  letter-spacing: -0.02em;
+}
+
+.match-title span {
+  color: var(--muted);
+}
+
+.match-title small {
+  display: block;
+  margin-top: 3px;
+  font-family: var(--font-body);
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0;
+  color: var(--muted);
+}
+
+.versus {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 340px) minmax(0, 1fr);
+  align-items: center;
+  gap: 20px;
+  margin-top: 14px;
+}
+
+.side {
+  display: grid;
+  justify-items: center;
+  gap: 9px;
+  text-align: center;
+  min-width: 0;
+}
+
+.side-top {
+  display: flex;
+  align-items: center;
+  gap: clamp(12px, 2.4vw, 30px);
+}
+
+.versus > :last-child .side-top {
+  flex-direction: row-reverse;
+}
+
+.side .logo-orb {
+  --s: clamp(84px, 12vw, 136px);
+  animation: float 6s ease-in-out infinite;
+}
+
+.versus > :last-child .logo-orb {
+  animation-delay: -3s;
+}
+
+/* The score sits between a team's logo and the dots, like a broadcast scoreboard. */
+.side-score {
+  font-family: var(--display);
+  font-variant-numeric: normal;
+  font-size: clamp(3.4rem, 9.5vw, 7rem);
+  font-weight: 850;
+  font-stretch: 118%;
+  letter-spacing: -0.05em;
+  line-height: 0.8;
+}
+
+.side h2 {
+  font-size: clamp(1.3rem, 3.1vw, 2.35rem);
+  font-weight: 850;
+  font-stretch: 122%;
+  letter-spacing: -0.035em;
+}
+
+/* The facts share a row and wrap where it's narrow; the 1px gaps are the lines between them. */
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1px;
+  margin-top: 18px;
+  border-radius: 18px;
+  overflow: clip;
+  background: var(--line);
+  box-shadow: 0 0 0 1px var(--line);
+}
+
+.facts:empty {
+  display: none;
+}
+
+.facts > div {
+  flex: 1 1 146px;
+  padding: 11px 16px 13px;
+  background: var(--solid);
+}
+
+.facts > div:has(.countdown) {
+  flex-basis: 250px;
+}
+
+.facts dt {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 26px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.facts dd {
+  font-family: var(--display);
+  font-size: 1.05rem;
+  font-weight: 750;
+  line-height: 1.3;
+}
+
+.facts dd small {
+  font-family: var(--font-body);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.facts dd small:not(.ink) {
+  color: var(--muted);
+}
+
+.facts-note {
+  display: block;
+  width: fit-content;
+  margin: 12px auto -8px;
+}
+
+.countdown {
+  display: inline-flex;
+  gap: 5px;
+  font-family: var(--display);
+  font-weight: 800;
+}
+
+.countdown span {
+  display: grid;
+  min-width: 52px;
+  padding: 7px 4px 6px;
+  border-radius: 13px;
+  background: var(--solid);
+  border: 1px solid var(--line);
+  text-align: center;
+  font-size: 1.25rem;
+  line-height: 1.1;
+}
+
+.countdown small {
+  font-family: var(--font-body);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+/* In the strip it reads as a line of text: 4 days 1 hrs… */
+.facts .countdown {
+  gap: 9px;
+}
+
+.facts .countdown span {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 3px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: inherit;
+}
+
+/* ---------- A floor split at the odds: the hero's arena, small enough for a tile ---------- */
+
+.floor {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px 20px;
+  padding: 14px 18px 12px;
+  border-radius: 18px;
+  overflow: clip;
+  background: linear-gradient(
+    90deg,
+    light-dark(color-mix(in oklab, var(--t1) 16%, var(--solid)), color-mix(in oklab, var(--t1) 24%, var(--solid))) calc(var(--p) * 1%),
+    light-dark(color-mix(in oklab, var(--t2) 16%, var(--solid)), color-mix(in oklab, var(--t2) 22%, var(--solid))) 0
+  );
+}
+
+.floor > div {
+  display: grid;
+  min-width: 0;
+}
+
+.floor > div:last-of-type {
+  text-align: right;
+}
+
+.floor .big {
+  font-family: var(--display);
+  font-variant-numeric: normal;
+  font-size: clamp(1.9rem, 4vw, 2.7rem);
+  font-weight: 850;
+  font-stretch: 122%;
+  letter-spacing: -0.045em;
+  line-height: 1.05;
+}
+
+/* ---------- The pull line: even in the middle, team 1 pulls left, team 2 pulls right ---------- */
+
+/* Shared by the walk below, the duels and the maps. --from and --to are hundredths of the width. */
+.pull {
+  position: relative;
+  min-height: 60px;
+  container-type: inline-size;
+  background:
+    linear-gradient(var(--line-2), var(--line-2)) 50% 0 / 2px 100% no-repeat,
+    linear-gradient(var(--line), var(--line)) 25% 0 / 1px 100% no-repeat,
+    linear-gradient(var(--line), var(--line)) 75% 0 / 1px 100% no-repeat,
+    linear-gradient(90deg, color-mix(in oklab, var(--t1) 11%, transparent) 50%, color-mix(in oklab, var(--t2) 10%, transparent) 0);
+}
+
+.pull > * {
+  position: absolute;
+  left: 0;
+}
+
+.pull-trail {
+  top: calc(50% - 6px);
+  width: 100cqw; /* full width, scaled down: a narrow box is rounded to whole pixels first, and scaling up multiplies the error */
+  height: 12px;
+  background: var(--c);
+  transform-origin: 0 50%;
+  translate: calc(var(--from) * 1cqw) 0;
+  scale: calc((var(--to) - var(--from)) / 100) 1;
+}
+
+.pull-dot {
+  top: calc(50% - 10px);
+  width: 20px;
+  height: 20px;
+  margin-left: -10px;
+  border-radius: 50%;
+  border: 3px solid var(--solid);
+  background: var(--c);
+  translate: calc(var(--to) * 1cqw) 0;
+}
+
+/* What the pull is worth: past the dot, or behind the trail when no room is left there. The factor of 9999 turns the
+   room that's left into a yes or a no. */
+.pull-by {
+  --past: calc(var(--to) * 1cqw + 14px);
+  --behind: calc(var(--from) * 1cqw - 100% - 14px);
+  top: calc(50% - 10px);
+  padding: 0 5px;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--solid) 62%, transparent);
+  font-size: 13.5px;
+  line-height: 20px;
+  white-space: nowrap;
+  translate: min(var(--past), max(var(--behind), (100cqw - 100% - 4px - var(--past)) * 9999)) 0;
+}
+
+.pull-by[data-left] {
+  --past: calc(var(--to) * 1cqw - 100% - 14px);
+  --behind: calc(var(--from) * 1cqw + 14px);
+  translate: max(var(--past), min(var(--behind), (4px - var(--past)) * 9999)) 0;
+}
+
+/* Whose side is whose, above a line. */
+.pull-ends {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+}
+
+.pull-ends > :last-child {
+  text-align: right;
+}
+
+/* ---------- Why this number: the chance walks down from 50–50 to the headline (components/Why.js) ---------- */
+
+.why {
+  --beat: 0.2s; /* between one factor and the next on the first walk */
+}
+
+.why ol {
+  list-style: none;
+}
+
+.why-row {
+  display: grid;
+  grid-template-columns: minmax(0, 290px) minmax(0, 1fr) 78px;
+  align-items: stretch;
+  column-gap: 20px;
+}
+
+.why-head {
+  align-items: end;
+  padding-bottom: 8px;
+}
+
+/* The ends of the line, and where 75–25 and 50–50 are on it. */
+.why-ends {
+  display: grid;
+  grid-template-columns: 1fr 0 1fr 0 1fr 0 1fr;
+  font-size: 13.5px;
+}
+
+.why-ends span {
+  justify-self: center;
+  white-space: nowrap;
+  font-size: 12.5px;
+  line-height: 21px;
+  color: var(--muted);
+}
+
+.why-ends b {
+  padding-inline: 0 16px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.why-ends :nth-child(2) {
+  grid-column: 2;
+}
+
+.why-ends :nth-child(3) {
+  grid-column: 4;
+}
+
+.why-ends :nth-child(4) {
+  grid-column: 6;
+}
+
+.why-ends :last-child {
+  grid-column: 7;
+  padding-inline: 16px 0;
+  text-align: right;
+}
+
+.why-now {
+  align-self: center;
+  text-align: right;
+  font-family: var(--display);
+  font-size: 13.5px;
+  font-weight: 750;
+}
+
+.why-factor {
+  display: grid;
+  grid-template-columns: 42px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 11px 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+.why-factor b,
+.why-factor small {
+  display: block;
+}
+
+.why-factor small {
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
+/* The switch: a dot in a track. */
+.why-factor i {
+  display: flex;
+  padding: 3px;
+  border-radius: 99px;
+  background: var(--accent);
+  transition: background-color 0.2s;
+}
+
+.why-factor i::before {
+  content: "";
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--on);
+  translate: 18px 0;
+  transition: translate 0.35s var(--spring);
+}
+
+[data-off] .why-factor i {
+  background: var(--line-2);
+}
+
+[data-off] .why-factor i::before {
+  background: var(--solid);
+  translate: 0 0;
+}
+
+[data-off] .why-factor b {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+li:first-child > .pull {
+  border-radius: 16px 16px 0 0;
+}
+
+.why-end .pull {
+  border-radius: 0 0 16px 16px;
+}
+
+.why .pull > * {
+  transition:
+    translate 0.5s var(--ease),
+    scale 0.5s var(--ease),
+    background-color 0.3s,
+    opacity 0.3s;
+  transition-delay: calc(var(--i) * var(--beat));
+}
+
+/* After the first walk, a switch ripples down the rows below it. */
+.why[data-touched] {
+  --beat: 0.035s;
+}
+
+.why[data-held] .pull > * {
+  opacity: 0;
+  transition: none;
+}
+
+.why-in,
+.why-out {
+  top: 0;
+  width: 2px;
+  height: 50%;
+  margin-left: -1px;
+  background: var(--dim);
+  translate: calc(var(--from) * 1cqw) 0;
+}
+
+.why-out {
+  top: 50%;
+  translate: calc(var(--to) * 1cqw) 0;
+}
+
+[data-off] .pull-dot {
+  border-color: var(--dim);
+  background: var(--solid);
+  scale: 0.7;
+}
+
+.why-end .pull {
+  min-height: 118px;
+}
+
+.why-end .why-in {
+  height: 26px;
+  translate: calc(var(--to) * 1cqw) 0;
+}
+
+/* The headline rides at the end of the path and stays inside the box when it's near an edge. */
+.why-total {
+  top: 26px;
+  display: grid;
+  justify-items: center;
+  padding: 8px 16px 10px;
+  border-radius: 18px;
+  background: var(--solid);
+  box-shadow: var(--shadow-up);
+  white-space: nowrap;
+  translate: clamp(8px, var(--to) * 1cqw - 50%, 100cqw - 100% - 8px) 0;
+}
+
+.why[data-held] .why-total {
+  scale: 0.6;
+}
+
+.why-total b {
+  font-family: var(--display);
+  font-variant-numeric: normal;
+  font-size: 2.7rem;
+  font-weight: 850;
+  font-stretch: 125%;
+  letter-spacing: -0.045em;
+  line-height: 1;
+}
+
+.why-total small {
+  margin-right: 4px;
+  font-size: 0.6em;
+  vertical-align: 0.2em;
+}
+
+.why-total span {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+/* Tall enough for the answer and its button, so the row doesn't jump when they appear. */
+.why-if {
+  display: grid;
+  align-content: center;
+  justify-items: start;
+  gap: 8px;
+  min-height: 138px;
+  padding-top: 10px;
+}
+
+/* ---------- Match cards & schedule ---------- */
+
+.rail {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(250px, 1fr); /* a few cards share the width, many scroll */
+  gap: 14px;
+  overflow-x: auto;
+  margin: 0 -16px;
+  padding: 8px 16px 22px;
+  scroll-padding: 0 16px;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: thin;
+}
+
+.rail > * {
+  scroll-snap-align: start;
+}
+
+.mcard {
+  display: grid;
+  gap: 13px;
+  padding: 16px;
+}
+
+.mcard-teams {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 8px;
+  text-align: center;
+}
+
+.mcard-teams .team {
+  display: grid;
+  justify-items: center;
+  gap: 7px;
+  min-width: 0;
+  font-family: var(--display);
+  font-weight: 750;
+  font-size: 14.5px;
+}
+
+/* The rail's last card dares you to call them yourself. */
+.dare {
+  align-content: end;
+  justify-items: start;
+  color: var(--accent-ink);
+}
+
+.dare h3 {
+  font-size: 1.45rem;
+  font-weight: 800;
+}
+
+.dare::before {
+  opacity: 0.35;
+}
+
+.vs {
+  font-family: var(--display);
+  font-weight: 750;
+  font-size: 13px;
+  color: var(--dim);
+}
+
+/* No odds yet, so no dots between the teams. */
+.versus > .vs {
+  justify-self: center;
+  align-self: center;
+  font-size: clamp(1.5rem, 5vw, 3.4rem);
+  font-weight: 850;
+  font-stretch: 122%;
+}
+
+.day {
+  display: grid;
+  gap: 8px;
+}
+
+.day-label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 2px 2px;
+  font-size: 1.05rem;
+}
+
+.day-label small {
+  font-family: var(--font-body);
+  font-size: 13.5px;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--muted);
+}
+
+.day-label::after {
+  content: "";
+  flex: 1;
+  height: 6px;
+  color: var(--line-2);
+  background: var(--dots) 0 0 / 10px 6px;
+  mask: linear-gradient(90deg, #000, transparent);
+}
+
+/* Highlights over the schedule. */
+.picks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  gap: 14px;
+}
+
+.picks .floor {
+  gap: 8px 14px;
+  padding: 14px 16px 12px;
+  border-radius: 22px;
+  box-shadow: var(--shadow);
+  transition:
+    translate 0.35s var(--spring),
+    box-shadow 0.25s;
+}
+
+.picks .floor:hover {
+  translate: 0 -4px;
+  box-shadow: var(--shadow-up);
+}
+
+/* Nobody has rated these two, so the floor belongs to nobody. */
+.picks [data-even] {
+  background: var(--solid);
+}
+
+.picks-head,
+.picks-foot {
+  grid-column: 1 / -1;
+}
+
+.picks-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.picks-head b {
+  font-family: var(--display);
+  font-size: 15px;
+  font-weight: 750;
+}
+
+.picks .floor > div {
+  grid-template-columns: 44px minmax(0, 1fr);
+  align-items: center;
+  column-gap: 11px;
+}
+
+.picks .floor > div:last-of-type {
+  grid-template-columns: minmax(0, 1fr) 44px;
+}
+
+.picks .logo-orb {
+  grid-row: 1 / 3;
+}
+
+.picks .floor > div:last-of-type .logo-orb {
+  grid-column: 2;
+}
+
+.picks [data-even] .strong {
+  grid-row: 1 / 3;
+}
+
+.picks .big {
+  font-size: 1.75rem;
+}
+
+.mrow {
+  position: relative;
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr) 290px;
+  align-items: center;
+  gap: 20px;
+  min-height: 58px;
+  padding: 8px 18px;
+  border-radius: 18px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  transition:
+    translate 0.35s var(--spring),
+    border-color 0.2s,
+    box-shadow 0.25s;
+}
+
+.mrow:hover {
+  translate: 6px 0;
+  border-color: var(--accent);
+  box-shadow: var(--shadow);
+}
+
+.mrow[data-s="live"] {
+  background: linear-gradient(90deg, color-mix(in oklab, var(--red) 20%, transparent), transparent 46%), var(--surface);
+  border-color: color-mix(in srgb, var(--red) 55%, transparent);
+}
+
+.mrow-when {
+  font-size: 13.5px;
+}
+
+:is(.mrow-when, .picks-head, .facts) .live-dot {
+  margin: 0 6px 0 3px;
+}
+
+/* A fixture: the names on either side of the odds or the score, so the numbers line up down the page. */
+.mrow-game {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 236px minmax(0, 1fr);
+  align-items: center;
+  gap: 16px;
+  min-height: 24px;
+}
+
+.mrow[data-s="results"] .mrow-game {
+  grid-template-columns: minmax(0, 1fr) 72px minmax(0, 1fr);
+}
+
+.mrow-game > :only-child {
+  grid-column: 1 / -1;
+  text-align: center;
+}
+
+.mrow-team {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.mrow-team:first-child {
+  flex-direction: row-reverse;
+}
+
+.mrow-team small {
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.mrow-mid {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+}
+
+.mrow-mid .display {
+  font-size: 1.3rem;
+  font-weight: 800;
+  font-stretch: 118%;
+  line-height: 1.1;
+}
+
+.mrow-mid .skeleton {
+  width: 100%;
+  height: 20px;
+}
+
+/* 57% ●●●●●●●●● 43% on one line. */
+.mrow .prob {
+  grid-template-columns: 40px 1fr 40px;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+
+.mrow .prob-labels {
+  display: contents;
+}
+
+.mrow .prob-labels .t2 {
+  order: 1;
+  text-align: right;
+}
+
+/* The favourite stands out: the other side and its number step back. The same goes for whoever lost. */
+.mrow-game:has([data-fav="2"]) > :first-child b,
+.mrow-game:has([data-fav="1"]) > :last-child b,
+[data-out] b {
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.mrow [data-fav="2"] .t1,
+.mrow [data-fav="1"] .t2 {
+  font-weight: 500;
+}
+
+.mrow-event {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  font-size: 13.5px;
+}
+
+.mrow-event > span {
+  display: grid;
+}
+
+.mrow-event a {
+  padding: 2px 0;
+}
+
+.mrow-event small {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.day details {
+  display: grid;
+  gap: 8px;
+}
+
+.day summary {
+  width: fit-content;
+  padding: 8px 14px;
+  border-radius: 12px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.day summary:hover {
+  color: var(--text);
+  background: var(--surface-2);
+}
+
+.day details[open] summary {
+  margin-bottom: 8px;
+}
+
+.day details .mrow + .mrow {
+  margin-top: 8px;
+}
+
+/* The match link covers the whole row; links marked .above stay clickable on top of it. */
+.stretch::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+/* Its focus ring goes round everything it covers. */
+.mrow .stretch:focus-visible {
+  outline: none;
+}
+
+.mrow .stretch:focus-visible::after {
+  outline: 3px solid var(--accent-ink);
+  outline-offset: 2px;
+}
+
+.above {
+  position: relative;
+  z-index: 1;
+}
+
+a.above:hover {
+  color: var(--accent-ink);
+  text-decoration: underline;
+}
+
+/* ---------- Maps ---------- */
+
+/* Map art is dark in both themes, so the tile is a dark island. */
+.maptile {
+  color-scheme: dark;
+  position: relative;
+  display: grid;
+  align-content: end;
+  gap: 8px;
+  min-height: 170px;
+  padding: 14px;
+  border-radius: 18px;
+  overflow: hidden;
+  isolation: isolate;
+  border: 2px solid transparent;
+  color: var(--text);
+  background: #12152b;
+  transition:
+    translate 0.4s var(--spring),
+    border-color 0.25s,
+    filter 0.3s,
+    box-shadow 0.3s;
+}
+
+.maptile .art {
+  z-index: -2;
+  object-fit: cover;
+  transition: transform 0.8s var(--ease);
+}
+
+.maptile::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(180deg, rgb(8 10 23 / 0.1) 0%, rgb(8 10 23 / 0.62) 45%, rgb(8 10 23 / 0.93) 82%);
+}
+
+.maptile:hover .art {
+  transform: scale(1.07);
+}
+
+.maptile h3 {
+  font-size: 1.4rem;
+  font-weight: 850;
+  font-stretch: 122%;
+}
+
+.stamp {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  padding: 4px 11px;
+  border-radius: 99px;
+  font-family: var(--display);
+  font-weight: 750;
+  font-size: 12.5px;
+  color: var(--on);
+  background: var(--c, var(--yellow));
+  animation: pop 0.45s var(--spring);
+}
+
+.stamp::first-letter {
+  text-transform: uppercase;
+}
+
+/* Every map on one line chart, team 1's best on top. The rows touch, so the knots read as one shape. */
+.maprow {
+  display: grid;
+  grid-template-columns: 190px 160px minmax(0, 1fr) 160px;
+  align-items: center;
+  column-gap: 22px;
+}
+
+#maps ol {
+  list-style: none;
+}
+
+.maprow-head {
+  align-items: end;
+  padding-bottom: 8px;
+}
+
+.maprow-head > p {
+  grid-column: 1 / 3;
+}
+
+.maprow > .maptile {
+  align-content: space-between;
+  justify-items: start;
+  min-height: 74px;
+  margin: 4px 0;
+  padding: 8px 12px 9px;
+  border: 0;
+  border-radius: 14px;
+}
+
+.maprow > .maptile::before {
+  background: linear-gradient(90deg, rgb(8 10 23 / 0.86), rgb(8 10 23 / 0.35));
+}
+
+.maprow h4 {
+  grid-row: 2;
+  font-size: 1.1rem;
+  font-weight: 800;
+  font-stretch: 112%;
+}
+
+.maprow .stamp {
+  position: static;
+  padding: 2px 9px;
+}
+
+.maprow .stamp[data-action="ban"] {
+  color: var(--text);
+  background: rgb(8 10 23 / 0.62);
+  box-shadow: inset 0 0 0 1.5px var(--c);
+}
+
+.map-side {
+  display: grid;
+  gap: 5px;
+}
+
+.maptile + .map-side {
+  justify-items: end;
+  text-align: right;
+}
+
+.map-side .display {
+  font-size: 1.15rem;
+}
+
+.map-side .row {
+  gap: 4px;
+}
+
+.maprow .pull {
+  align-self: stretch;
+}
+
+.maprow:last-child > .pull {
+  border-radius: 0 0 16px 16px;
+}
+
+/* ---------- Veto lab ---------- */
+
+.lab {
+  display: grid;
+  gap: 14px;
+}
+
+.lab-board {
+  display: grid;
+  grid-template-columns: minmax(0, 300px) minmax(0, 1fr);
+  gap: 10px;
+}
+
+/* Whose turn: a block in that team's colour. */
+.lab-turn {
+  display: grid;
+  align-content: center;
+  gap: 4px;
+  padding: 14px 18px;
+  border-radius: 18px;
+  color: var(--on);
+  background: var(--c);
+  transition: background-color 0.25s;
+}
+
+.lab-turn span {
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.lab-turn b {
+  font-family: var(--display);
+  font-size: 1.3rem;
+  font-weight: 800;
+  font-stretch: 112%;
+  letter-spacing: -0.02em;
+  line-height: 1.12;
+  text-wrap: balance;
+}
+
+/* The floor moves with every press; the dashed line is the veto to beat. */
+.lab-odds {
+  transition: --p 0.6s var(--ease);
+}
+
+.lab-odds::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 calc(var(--m) * 1%);
+  border-left: 2px dashed var(--text);
+}
+
+.lab-odds p {
+  position: relative;
+  z-index: 1;
+  grid-column: 1 / -1;
+  justify-self: start;
+  margin: 6px 0 0 -8px;
+  padding: 2px 10px;
+  border-radius: 99px;
+  font-size: 13.5px;
+  background: color-mix(in srgb, var(--solid) 78%, transparent);
+}
+
+.lab-odds p i {
+  display: inline-block;
+  height: 13px;
+  margin-right: 4px;
+  border-left: 2px dashed var(--text);
+  vertical-align: -2px;
+}
+
+/* What the last press was worth. */
+.lab-delta {
+  position: absolute;
+  z-index: 1;
+  top: 14px;
+  left: 50%;
+  translate: -50% 0;
+  padding: 5px 13px;
+  border-radius: 99px;
+  font-family: var(--display);
+  font-weight: 800;
+  color: var(--on);
+  background: var(--c);
+  animation: pop 0.45s var(--spring);
+}
+
+.lab-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+}
+
+.lab-order {
+  flex: 1 1 560px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
+  gap: 6px;
+  list-style: none;
+}
+
+.lab-order li {
+  display: grid;
+  gap: 1px;
+  padding: 7px 10px 8px;
+  border-radius: 13px;
+  border: 1.5px dashed var(--line-2);
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--muted);
+  transition:
+    background-color 0.25s,
+    border-color 0.25s;
+}
+
+.lab-order b {
+  font-family: var(--display);
+  font-size: 13.5px;
+  font-weight: 700;
+}
+
+.lab-order small {
+  min-height: 16px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.lab-order [data-state="now"] {
+  border: 1.5px solid var(--c);
+  color: var(--text);
+  animation: breathe 1.6s ease-in-out infinite;
+}
+
+.lab-order [data-state="done"] {
+  border: 1.5px solid transparent;
+  background: color-mix(in oklab, var(--c) 17%, var(--solid));
+}
+
+.lab-order [data-state="done"] b {
+  color: var(--text);
+}
+
+.lab-order [data-state="done"][data-action="ban"] b {
+  text-decoration: line-through;
+  color: var(--muted);
+}
+
+@keyframes breathe {
+  50% {
+    box-shadow: 0 0 0 5px color-mix(in srgb, var(--c) 26%, transparent);
+  }
+}
+
+/* Map tiles are big keys. Each is a small arena split at that map's odds, with the map's art behind it when it
+   loads. Pressed keys stay down (banned) or light up (picked). */
+.lab-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 16px 10px;
+  padding-bottom: 6px;
+}
+
+.lab-tile {
+  color-scheme: dark;
+  position: relative;
+  display: grid;
+  align-content: end;
+  gap: 2px;
+  min-height: 204px;
+  padding: 13px;
+  border: 0;
+  border-radius: 18px;
+  overflow: clip;
+  isolation: isolate;
+  text-align: left;
+  color: var(--text);
+  background: #12152b;
+  box-shadow: 0 7px 0 #2b3060;
+  cursor: pointer;
+  transition:
+    translate 0.16s var(--ease),
+    box-shadow 0.16s var(--ease);
+}
+
+.lab-tile .art {
+  z-index: -2;
+  object-fit: cover;
+}
+
+.lab-tile::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    linear-gradient(180deg, rgb(8 10 23 / 0) 12%, rgb(8 10 23 / 0.86) 72%),
+    linear-gradient(100deg, color-mix(in oklab, var(--t1) 66%, transparent) calc(var(--p) * 1%), color-mix(in oklab, var(--t2) 66%, transparent) 0);
+}
+
+.lab-tile:hover {
+  translate: 0 -4px;
+  box-shadow: 0 11px 0 #2b3060;
+}
+
+.lab-tile:active,
+.lab-tile[aria-disabled="true"] {
+  translate: 0 6px;
+  box-shadow: 0 1px 0 #2b3060;
+}
+
+.lab-tile[aria-disabled="true"] {
+  cursor: default;
+}
+
+.lab-map {
+  font-family: var(--display);
+  font-size: 1.25rem;
+  font-weight: 800;
+  font-stretch: 112%;
+  letter-spacing: -0.02em;
+}
+
+.lab-p {
+  font-family: var(--display);
+  font-variant-numeric: normal;
+  font-size: 1.9rem;
+  font-weight: 850;
+  font-stretch: 118%;
+  letter-spacing: -0.04em;
+  line-height: 1.1;
+}
+
+.lab-p small {
+  font-size: 14px;
+  letter-spacing: 0;
+}
+
+.lab-rec {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 9px;
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.lab-rec b {
+  color: var(--text);
+}
+
+/* What pressing would do, or what was done. */
+.lab-stamp {
+  position: absolute;
+  top: 11px;
+  right: 11px;
+  padding: 4px 11px;
+  border-radius: 99px;
+  font-family: var(--display);
+  font-size: 12.5px;
+  font-weight: 750;
+  color: var(--on);
+  background: var(--c);
+}
+
+.lab-stamp::first-letter {
+  text-transform: uppercase;
+}
+
+[data-state="open"] > .lab-stamp {
+  opacity: 0;
+  scale: 0.8;
+  transition:
+    opacity 0.15s,
+    scale 0.3s var(--spring);
+}
+
+[data-state="open"]:is(:hover, :focus-visible) > .lab-stamp {
+  opacity: 1;
+  scale: 1;
+}
+
+.lab-tile:not([data-state="open"]) > .lab-stamp {
+  animation: pop 0.45s var(--spring);
+}
+
+.lab-tile[data-state="ban"]::before {
+  background: rgb(8 10 23 / 0.8);
+}
+
+.lab-tile[data-state="ban"] .art {
+  filter: grayscale(1);
+}
+
+.lab-tile[data-state="ban"] > .lab-stamp {
+  color: var(--text);
+  background: none;
+  box-shadow: inset 0 0 0 2px var(--c);
+  rotate: 5deg;
+}
+
+.lab-tile[data-state="ban"] :is(.lab-map, .lab-p, .lab-rec b) {
+  color: var(--dim);
+}
+
+.lab-tile[data-state="ban"] .lab-map {
+  text-decoration: line-through;
+}
+
+.lab-tile:is([data-state="pick"], [data-state="decider"]) {
+  translate: 0 0;
+  box-shadow:
+    0 0 0 3px var(--c),
+    0 16px 30px -14px var(--c);
+}
+
+/* Scorelines, team 1's on the left and team 2's on the right: a dot per series in a hundred. */
+.lab-scores {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-auto-flow: column;
+  gap: 8px 36px;
+  margin-top: 4px;
+}
+
+.lab-scores h4 {
+  grid-column: 1 / -1;
+  font-size: 15px;
+}
+
+.lab-scores h4 span {
+  margin-left: 8px;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.lab-scores > div {
+  grid-column: 1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  container-type: inline-size;
+  font-size: 13.5px;
+}
+
+.lab-scores > [data-side="2"] {
+  grid-column: 2;
+}
+
+.lab-scores div > b:first-child {
+  flex: 0 0 78px;
+}
+
+/* --n dots. They shrink together until the likeliest scoreline (--most) fits. */
+.lab-scores div > i {
+  --pitch: min(13px, (100cqw - 140px) / var(--most));
+  width: calc(var(--n) * var(--pitch));
+  height: 13px;
+  background: var(--t1);
+  mask: radial-gradient(circle closest-side, #000 82%, transparent 90%) 0 50% / var(--pitch) 100%;
+}
+
+.lab-scores > [data-side="2"] > i {
+  background: var(--t2);
+}
+
+/* ---------- Role duels: one rope per pair, all lined up ---------- */
+
+.match-tally {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 18px;
+  font-weight: 700;
+}
+
+.match-tally > span {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.match-tally > :first-child {
+  justify-content: flex-end;
+}
+
+.match-tally b {
+  font-family: var(--display);
+  font-variant-numeric: normal;
+  font-size: 2.7rem;
+  font-weight: 850;
+  font-stretch: 118%;
+  line-height: 1;
+}
+
+.duel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2.2fr) minmax(0, 1fr);
+  gap: 14px 24px;
+  align-items: center;
+  padding: 16px 0;
+}
+
+.duel + .duel {
+  border-top: 1px solid var(--line);
+}
+
+.duel-rope {
+  display: grid;
+  gap: 9px;
+}
+
+.duel-rope > .row {
+  justify-content: center;
+}
+
+.duel .pull {
+  min-height: 34px;
+  border-radius: 12px;
+}
+
+/* The knots are pulled from the middle as their rope scrolls in. Browsers without scroll timelines show them in place. */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .duel .pull > * {
+      animation: tug linear both;
+      animation-timeline: view();
+      animation-range: entry 0% cover 24%;
+    }
+
+    .duel .pull-trail {
+      animation-name: tug-trail;
+    }
+
+    .duel .pull-by {
+      animation-name: tug-by;
+    }
+  }
+}
+
+@keyframes tug {
+  from {
+    translate: 50cqw 0;
+  }
+}
+
+@keyframes tug-trail {
+  from {
+    scale: 0 1;
+  }
+}
+
+@keyframes tug-by {
+  from,
+  60% {
+    opacity: 0;
+  }
+}
+
+.duel-player {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+}
+
+.duel-player > :last-child {
+  display: grid;
+  gap: 5px;
+}
+
+.duel-player .display {
+  font-size: 1.1rem;
+}
+
+.duel-player .row {
+  gap: 5px;
+}
+
+.duel > :last-child:not(p) {
+  text-align: right;
+}
+
+.duel > .duel-player:last-child {
+  grid-template-columns: minmax(0, 1fr) 72px;
+}
+
+.duel > .duel-player:last-child .avatar {
+  order: 2;
+}
+
+.duel > .duel-player:last-child .row {
+  justify-content: flex-end;
+}
+
+.avatar {
+  position: relative;
+  width: 72px;
+  height: 72px;
+  border-radius: 20px;
+  overflow: hidden;
+  background: linear-gradient(170deg, color-mix(in oklab, var(--c) 45%, var(--solid)), color-mix(in oklab, var(--c) 85%, var(--solid)));
+  transition: rotate 0.4s var(--spring);
+}
+
+.duel-player:hover .avatar {
+  rotate: -5deg;
+}
+
+.avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top;
+}
+
+/* The stats behind the score, side by side: the better number is in its team's colour, bars grow from the middle. */
+.duel-stats {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px 16px;
+  font-size: 12.5px;
+}
+
+.duel-stats > div {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: baseline;
+  row-gap: 4px;
+  color: var(--muted);
+}
+
+.duel-stats em {
+  font-style: normal;
+  font-weight: 600;
+  text-align: center;
+}
+
+.duel-stats span:nth-of-type(2) {
+  text-align: right;
+}
+
+.duel-stats [data-best="1"] > span:nth-of-type(1) {
+  font-weight: 750;
+  color: var(--t1-ink);
+}
+
+.duel-stats [data-best="2"] > span:nth-of-type(2) {
+  font-weight: 750;
+  color: var(--t2-ink);
+}
+
+.duel-stats i {
+  grid-column: 1 / -1;
+  position: relative;
+  height: 7px;
+  border-radius: 4px;
+  background: var(--surface-2);
+}
+
+.duel-stats i::before,
+.duel-stats i::after {
+  content: "";
+  position: absolute;
+  inset: 0 calc(50% + 1px) 0 auto;
+  width: calc(var(--a) * 0.5%);
+  border-radius: 4px 0 0 4px;
+  background: var(--t1);
+}
+
+.duel-stats i::after {
+  inset: 0 auto 0 calc(50% + 1px);
+  width: calc(var(--b) * 0.5%);
+  border-radius: 0 4px 4px 0;
+  background: var(--t2);
+}
+
+.duel-stats [data-best="1"] > i::after,
+.duel-stats [data-best="2"] > i::before {
+  opacity: 0.4;
+}
+
+.duel-sum .display {
+  text-align: right;
+}
+
+.duel-sum a {
+  font-weight: 700;
+  text-decoration: underline;
+}
+
+/* ---------- Form, head-to-head and closing prices ---------- */
+
+/* The chart, with a block per team beside it. */
+.recent {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+  gap: 0 32px;
+  align-items: center;
+}
+
+.recent > :first-child {
+  grid-row: 1 / 3;
+}
+
+.recent-team {
+  display: grid;
+  gap: 7px;
+  align-self: stretch;
+  align-content: center;
+}
+
+.recent-team + .recent-team {
+  border-top: 1px solid var(--line);
+}
+
+.recent-team .display {
+  margin-right: 3px;
+  font-size: 1.5rem;
+  color: var(--text);
+}
+
+.h2h {
+  display: grid;
+  gap: 16px;
+}
+
+.h2h-top {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px 36px;
+}
+
+.h2h .pull-ends {
+  margin-left: 50%;
+  padding-bottom: 8px;
+  font-size: 13.5px;
+}
+
+.h2h ol {
+  list-style: none;
+}
+
+.h2h a {
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr) 50%;
+  align-items: center;
+}
+
+.h2h a > :nth-child(2) {
+  padding: 5px 14px 5px 0;
+}
+
+.h2h a small {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 14px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.h2h a:hover b:not(.pull-by) {
+  text-decoration: underline;
+}
+
+.h2h .pull {
+  align-self: stretch;
+  min-height: 38px;
+}
+
+.h2h li:first-child .pull {
+  border-radius: 16px 16px 0 0;
+}
+
+.h2h li:last-child .pull {
+  border-radius: 0 0 16px 16px;
+}
+
+.h2h li:only-child .pull {
+  border-radius: 16px;
+}
+
+/* Older than 12 months: on record, but not in the model. */
+.h2h [data-old] .pull-dot {
+  border-color: var(--c);
+  background: var(--solid);
+}
+
+.h2h [data-old] .pull-trail {
+  opacity: 0.4;
+}
+
+.prices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+  margin: 12px 0 10px;
+}
+
+.prices .row {
+  min-height: 28px;
+}
+
+.prices .chip {
+  background: color-mix(in oklab, var(--c) 14%, var(--solid));
+}
+
+@media (max-width: 960px) {
+  /* The names need the room the 75% marks take. */
+  .why-ends span:not(:nth-child(3)) {
+    display: none;
+  }
+
+  .why-ends > :first-child {
+    grid-column: 1 / 4;
+  }
+
+  .why-ends > :last-child {
+    grid-column: 5 / 8;
+  }
+
+  .duel {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .duel > :is(.duel-rope, .pull) {
+    grid-column: 1 / -1;
+    order: 1;
+  }
+
+  .mhero-bar {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .match-title {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  .mrow {
+    grid-template-columns: 1fr auto;
+    gap: 6px 16px;
+    padding: 12px 16px;
+  }
+
+  .mrow-game {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}
+
+/* No room for four columns: the map and its line across, the two teams below. */
+@media (max-width: 900px) {
+  .maprow {
+    grid-template-columns: 1fr 1fr;
+    gap: 8px 14px;
+    padding: 10px 0;
+  }
+
+  .maprow > :is(.maptile, .pull),
+  .maprow-head > * {
+    grid-column: 1 / -1;
+  }
+
+  .maprow > .maptile {
+    grid-template-columns: 1fr auto;
+    align-content: center;
+    align-items: center;
+    min-height: 48px;
+    margin: 0;
+  }
+
+  .maprow h4 {
+    grid-row: 1;
+  }
+
+  .maptile + .map-side {
+    justify-items: start;
+    text-align: left;
+  }
+
+  .pull + .map-side {
+    justify-items: end;
+    text-align: right;
+  }
+
+  .maprow > .pull {
+    order: -1;
+    border-radius: 12px;
+  }
+
+  .maprow > .maptile {
+    order: -2;
+  }
+}
+
+@media (max-width: 720px) {
+  .mhero {
+    padding: 18px;
+  }
+
+  /* The odds stay in view while you work through the tiles below them: one block, so nothing shows through. */
+  .lab-board {
+    position: sticky;
+    top: 140px;
+    z-index: 2;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    border-radius: 16px;
+    background: var(--solid);
+    box-shadow: var(--shadow);
+  }
+
+  .lab-turn {
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    padding: 7px 14px;
+    border-radius: 16px 16px 0 0;
+  }
+
+  .lab-turn b {
+    order: -1;
+    font-size: 1.02rem;
+  }
+
+  .lab-odds {
+    padding: 7px 14px 8px;
+    border-radius: 0 0 16px 16px;
+  }
+
+  .lab-odds > div b {
+    font-size: 1.6rem;
+  }
+
+  .lab-odds p {
+    margin-top: 4px;
+    font-size: 12.5px;
+  }
+
+  .lab-delta {
+    top: 22px;
+    padding: 4px 10px;
+    font-size: 13.5px;
+  }
+
+  /* Full rows all the way down: the decider and an odd last tile take a row of their own. */
+  .lab-order {
+    flex-basis: 100%;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .lab-order li:last-child {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+  }
+
+  .lab-bar > .row,
+  .lab-bar .btn {
+    flex: 1 1 40%;
+  }
+
+  .lab-tiles {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .lab-tile {
+    min-height: 172px;
+    scroll-margin-top: 320px; /* tabbing back doesn't leave it under the board */
+  }
+
+  .lab-tile:last-child:nth-child(odd),
+  .prices > :last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+
+  .lab-scores {
+    grid-template-columns: 1fr;
+    grid-auto-flow: row;
+  }
+
+  .lab-scores > [data-side="2"] {
+    grid-column: 1;
+  }
+
+  .mhero-bar {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .mhero-bar > :last-child {
+    justify-content: flex-start;
+  }
+
+  .match-title {
+    grid-row: auto;
+    order: 3;
+    margin-top: 4px;
+  }
+
+  /* Each team's count over its own column. */
+  .match-tally > :first-child {
+    justify-content: flex-start;
+  }
+
+  .match-tally > :last-child {
+    justify-content: flex-end;
+  }
+
+  .versus {
+    grid-template-columns: 1fr 1fr;
+    align-items: start;
+    gap: 16px 10px;
+  }
+
+  .side .small {
+    text-wrap: balance;
+  }
+
+  .facts > div {
+    padding-inline: 13px;
+  }
+
+  .versus > :nth-child(2):not(.vs) {
+    grid-column: 1 / -1;
+    order: 3;
+  }
+
+  .versus:has(> .vs) {
+    grid-template-columns: 1fr auto 1fr;
+  }
+
+  /* Time and tournament on top, then the names, with the odds across the bottom or the score between them. */
+  .mrow {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .mrow-event {
+    grid-template-columns: minmax(0, 1fr) 22px;
+    gap: 8px;
+    text-align: right;
+  }
+
+  .mrow-event > :first-child {
+    order: 1;
+    width: 22px;
+    height: 22px;
+  }
+
+  .mrow-game {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 7px 12px;
+  }
+
+  .mrow[data-s="results"] .mrow-game {
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  }
+
+  .mrow-team:first-child {
+    flex-direction: row;
+  }
+
+  .mrow-team:last-child {
+    flex-direction: row-reverse;
+    text-align: right;
+  }
+
+  /* Long names wrap instead of losing their end; "won" makes room for them and stays for screen readers. */
+  .mrow-team b,
+  .picks .floor .strong {
+    white-space: normal;
+    line-height: 1.3;
+  }
+
+  .mrow-team small {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+
+  .picks .floor > div,
+  .picks .floor > div:last-of-type {
+    grid-template-columns: 36px minmax(0, 1fr);
+    column-gap: 9px;
+    font-size: 14px;
+  }
+
+  .picks .floor > div:last-of-type {
+    grid-template-columns: minmax(0, 1fr) 36px;
+  }
+
+  .picks .logo-orb {
+    --s: 36px !important; /* over the size set on the element */
+  }
+
+  .mrow:not([data-s="results"]) .mrow-mid {
+    grid-column: 1 / -1;
+    order: 1;
+  }
+
+  /* The highlights become a strip to swipe, so the list isn't pushed off the screen. */
+  .picks {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: 84%;
+    margin: -8px -16px -22px;
+    padding: 8px 16px 22px;
+    overflow-x: auto;
+    scroll-padding: 0 16px;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+  }
+
+  .picks:has(> :only-child) {
+    grid-auto-columns: 100%;
+  }
+
+  .picks > * {
+    scroll-snap-align: start;
+  }
+
+  /* One line you can swipe instead of a wall of buttons. */
+  .schedule .seg {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .schedule .seg button {
+    flex: none;
+  }
+
+  .recent,
+  .h2h-top {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .recent > :first-child {
+    grid-row: auto;
+  }
+
+  .recent-team {
+    padding: 14px 0;
+  }
+
+  .h2h .pull-ends {
+    margin-left: 0;
+  }
+
+  .h2h a {
+    grid-template-columns: 84px minmax(0, 1fr);
+    padding: 8px 0;
+  }
+
+  .h2h a > .pull {
+    grid-column: 1 / -1;
+    min-height: 32px;
+    border-radius: 12px;
+  }
+
+  /* Beside a smaller photo go the name and the agents, with the tier below; the stats get their name on top. */
+  .duel {
+    gap: 12px 14px;
+  }
+
+  .duel-player,
+  .duel > .duel-player:last-child {
+    grid-template-columns: 52px minmax(0, 1fr);
+    gap: 4px 10px;
+  }
+
+  .duel > .duel-player:last-child {
+    grid-template-columns: minmax(0, 1fr) 52px;
+  }
+
+  .duel-player > :last-child {
+    display: contents;
+  }
+
+  .duel-player .avatar {
+    grid-row: 1 / 3;
+    width: 52px;
+    height: 52px;
+    border-radius: 16px;
+  }
+
+  .duel > .duel-player:last-child .avatar {
+    grid-column: 2;
+  }
+
+  .duel-player .display {
+    align-self: end;
+    font-size: 15px;
+  }
+
+  .duel-player .row.small {
+    grid-column: 1 / -1;
+  }
+
+  .duel-stats {
+    gap: 8px;
+    font-size: 12px;
+  }
+
+  .duel-stats > div {
+    grid-template-columns: 1fr 1fr;
+    row-gap: 2px;
+  }
+
+  .duel-stats em {
+    grid-column: 1 / -1;
+    order: -1;
+  }
+
+  .duel-sum {
+    grid-template-columns: 1fr;
+    text-align: center;
+  }
+
+  .duel-sum .display {
+    text-align: center;
+  }
+
+  .duel-sum > p {
+    order: 2;
+  }
+
+  .why-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .why-row > :nth-child(2) {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  .why-head > .why-now {
+    display: none;
+  }
+
+  .why-ends {
+    margin-top: 10px;
+  }
+
+  .why-end > .pull {
+    grid-row: 1;
+  }
+
+  .why-if {
+    grid-column: 1 / -1;
+    min-height: 0;
+  }
+
+  li > .pull {
+    min-height: 38px;
+    border-radius: 12px;
+  }
+
+  /* The labels break the path between rows here, so each line stands alone. */
+  li .why-in,
+  li .why-out {
+    display: none;
+  }
+
+  .why-end .pull {
+    margin-top: 16px;
+    border-radius: 12px;
+  }
+}
+
+/* The case for and against a pick: what it is on the left, points on the right. */
+.cases {
+  display: grid;
+  margin-top: 6px;
+  list-style: none;
+  font-size: 13.5px;
+}
+
+.cases li {
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+
+.cases .case {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+/* The call's numbers in pairs; an odd last one takes the row. */
+.call-nums {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.call-nums > :last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+
+/* What if: the rows of "Why this number", each standing alone. */
+.tests {
+  list-style: none;
+}
+
+.tests b:first-child {
+  align-self: center;
+}
+
+.tests li:last-child > .pull {
+  border-radius: 0 0 16px 16px;
+}
+
+@media (max-width: 720px) {
+  .tests li {
+    padding-top: 10px;
+  }
+}
