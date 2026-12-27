@@ -1,25 +1,26 @@
 "use client";
-// Pick'em: call a match, see what the model says, and race it as results come in. Picks live in this browser
-// (localStorage), keyed by match id with the model's odds at pick time, so you and the model are graded on the same games.
+// Pick'em: call a match, see what the model says, and get graded as results come in. Picks live in this browser (localStorage),
+// keyed by match id with the model's chance at pick time. With RACE, the model is graded on the same matches.
 import { useEffect, useState } from "react";
 import { Link } from "./widgets";
 import { ArrowRight, Check, Flame, Share2, X } from "lucide-react";
-import { grade, isUpset, keep, shareText } from "@/lib/pickem";
+import { RACE, grade, isUpset, keep, shareText } from "@/lib/pickem";
 import { load, save } from "@/lib/saved";
+import { COPY, LIVE_NOW } from "@/lib/site";
 import Field, { lightsAt } from "./Field";
-import { Empty, Orb, SectionHead, pct } from "./ui";
-import { burst } from "./widgets";
+import { Empty, Orb, SectionHead, pct, shortDate } from "./ui";
+import { burst, startsIn, useClock } from "./widgets";
 
 const KEY = "valoxplorers-pickem";
 const RESULTS = "valoxplorers-pickem-results"; // the matches you called that have finished, as of your last visit
 
 const both = (m) => m.teams.map((t) => t.tag).join(" vs ");
-const when = (m) => (m.live ? "live now" : m.eta ? `in ${m.eta}` : m.day);
+const when = (m) => (m.live ? LIVE_NOW.toLowerCase() : m.starts);
 
 // ---------- One match ----------
 
 function verdict({ teams, live, p: now }, { side, p }) {
-  if (p == null) return "VLR hasn't rated these teams yet, so the model sits this one out. Your call still counts.";
+  if (p == null) return "One of these teams is new to the model, so it sits this one out. Your call still counts.";
   const [name, wins] = [teams[side - 1].tag, Math.round(100 * (side === 1 ? p : 1 - p))];
   const moved = !live && now != null && pct(now) !== pct(p) ? ` It says ${pct(side === 1 ? now : 1 - now)} now.` : "";
   return isUpset({ side, p })
@@ -42,24 +43,28 @@ function PickCard({ m, pick, fresh, onPick }) {
     >
       <header className="pick-head">
         <span>
-          {m.eventId ? (
-            <Link href={`/event/${m.eventId}`} prefetch={false}>
-              {m.event}
-            </Link>
-          ) : (
-            <b>{m.event}</b>
-          )}
-          <small>{m.series?.replace("–", ": ")}</small>
+          <Link href={`/event/${m.eventId}`} prefetch={false}>
+            {m.event}
+          </Link>
+          <small>{m.series}</small>
         </span>
         <b className={m.live ? "loss" : undefined}>
-          {m.live && <span className="live-dot" />} {m.live ? "Live now" : when(m)}
+          {m.live && <span className="live-dot" />} {m.live ? LIVE_NOW : m.starts}
         </b>
       </header>
       <div className="keys">
         {m.teams.map((t, i) => {
           const chosen = pick?.side === i + 1;
           return (
-            <button key={i} type="button" className="key" aria-pressed={chosen} disabled={m.live} onClick={(e) => onPick(e, i + 1)}>
+            <button
+              key={i}
+              type="button"
+              className="key"
+              aria-label={`${t.tag}, ${t.name}`}
+              aria-pressed={chosen}
+              disabled={m.closed}
+              onClick={(e) => onPick(e, i + 1)}
+            >
               <Orb src={t.logo} size={64} name={t.tag} />
               <b>{t.tag}</b>
               {chosen && <Check className="key-check" size={18} strokeWidth={3} aria-hidden="true" />}
@@ -72,9 +77,9 @@ function PickCard({ m, pick, fresh, onPick }) {
           );
         })}
       </div>
-      <div className="pick-odds">
+      <div className="pick-chance">
         <b className={p == null ? "dim" : "t1 big"}>{p == null ? "?" : `${ahead}%`}</b>
-        <small>The model&apos;s odds</small>
+        <small>The model&apos;s chances</small>
         <b className={p == null ? "dim" : "t2 big"}>{p == null ? "?" : `${100 - ahead}%`}</b>
         <Field
           race={fresh && p != null}
@@ -110,14 +115,16 @@ function headline(g, open, first) {
         : "You've agreed with the model every time, so nobody can pull ahead. Time for an upset call?",
     ];
   }
-  if (g.calls.length) return [`You're ${g.you}–${g.calls.length - g.you}.`, "The model had no odds for these matches, so the race is still to start."];
+  if (g.calls.length)
+    return [
+      `You're ${g.you}–${g.calls.length - g.you}.`,
+      g.upsets
+        ? `You went against the favourite ${g.upsets === 1 ? "once" : `${g.upsets} times`}.`
+        : "You've backed the favourite every time. Time for an upset call?",
+    ];
   if (first) return ["Locked in.", `${both(first)} is up first. Calls are graded as results come in.`];
-  if (!open.length) return ["Your turn is coming.", "No match is open right now. They show up here as soon as both teams are known."];
-  const rated = open.filter((m) => m.p != null).length;
-  return [
-    "Your turn.",
-    `The model has called ${rated} of ${open.length} open matches. Press a team below to make your own call: its odds stay hidden until you do.`,
-  ];
+  if (!open.length) return ["Your turn is coming.", "Every match you call becomes a dot here, and gets graded once it's over."];
+  return ["Your turn.", "Press a team below to call its match. The win chance stays hidden until you do."];
 }
 
 // A dot in the race. ok: true, false, "wait" for a call on a match still to be played, null for no call.
@@ -130,7 +137,7 @@ function Mark({ ok, model }) {
   );
 }
 
-// One match in the race: your dot over the model's, and what happened once you point at it. A call that came in since
+// One match you called: your dot, in a race over the model's, and what happened once you point at it. A call that came in since
 // your last visit throws dots as it lands.
 function Lap({ to, n, you, model, words, say, news }) {
   const on = () => say(words);
@@ -150,7 +157,7 @@ function Lap({ to, n, you, model, words, say, news }) {
       onAnimationEnd={news && you ? (e) => burst(e, "var(--pink)", "var(--yellow)") : undefined}
     >
       <Mark ok={you} />
-      <Mark ok={model} model />
+      {RACE && <Mark ok={model} model />}
     </Link>
   );
 }
@@ -164,7 +171,7 @@ function Scoreboard({ g, open, waiting, picks, news }) {
   const [title, text] = headline(g, open, first);
   const share = async () => {
     try {
-      await navigator.clipboard.writeText(shareText(g, `${location.origin}/pickem`));
+      await navigator.clipboard.writeText(shareText(g, `${location.origin}${COPY ?? ""}/pickem`));
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {}
@@ -178,11 +185,13 @@ function Scoreboard({ g, open, waiting, picks, news }) {
         <b className="hl">{n ? `${g.you}–${n - g.you}` : called}</b>
         <small>{n ? `${pct(g.you / n)} called right` : `of ${open.length} called`}</small>
       </div>
-      <div className="tally-side" data-room="model">
-        <span>The model</span>
-        <b className="hl">{n ? `${g.model}–${g.rated - g.model}` : open.filter((m) => m.p != null).length}</b>
-        <small>{!n ? `of ${open.length} called` : g.rated ? `${pct(g.model / g.rated)}, same matches` : "no odds yet"}</small>
-      </div>
+      {RACE && (
+        <div className="tally-side" data-room="model">
+          <span>The model</span>
+          <b className="hl">{n ? `${g.model}–${g.rated - g.model}` : open.filter((m) => m.p != null).length}</b>
+          <small>{!n ? `of ${open.length} called` : g.rated ? `${pct(g.model / g.rated)}, same matches` : "no calls yet"}</small>
+        </div>
+      )}
       <div className="tally-mid">
         {since.length > 0 && (
           <b className="chip" style={{ "--c": "var(--accent)" }}>
@@ -196,7 +205,7 @@ function Scoreboard({ g, open, waiting, picks, news }) {
         <div className="race">
           <span aria-hidden="true">
             <b>You</b>
-            <b>The model</b>
+            {RACE && <b>The model</b>}
           </span>
           <div>
             {g.calls.map((c, i) => (
@@ -208,7 +217,7 @@ function Scoreboard({ g, open, waiting, picks, news }) {
                 you={c.you}
                 model={c.model}
                 say={say}
-                words={`${c.teams[c.winner - 1]} beat ${c.teams[2 - c.winner]}. You were ${right(c.you)}, the model ${c.model == null ? "had no odds" : `was ${right(c.model)}`}.`}
+                words={`${c.teams[c.winner - 1]} beat ${c.teams[2 - c.winner]}. You were ${right(c.you)}${RACE ? `, the model ${c.model == null ? "had no call" : `was ${right(c.model)}`}` : ""}.`}
               />
             ))}
             {waiting.map((m, i) => (
@@ -223,7 +232,7 @@ function Scoreboard({ g, open, waiting, picks, news }) {
               />
             ))}
           </div>
-          <p className="small muted">{words ?? "You on top, the model below. Oldest match first."}</p>
+          <p className="small muted">{words ?? (RACE ? "You on top, the model below. Oldest match first." : "One dot per match, oldest first.")}</p>
         </div>
       )}
       {(n > 0 || first) && (
@@ -237,9 +246,9 @@ function Scoreboard({ g, open, waiting, picks, news }) {
                 </dd>
               </div>
               <div>
-                <dt>Upsets called right</dt>
+                <dt>{RACE ? "Upsets called right" : "Upset calls"}</dt>
                 <dd>
-                  {g.hits} <small>of {g.upsets}</small>
+                  {RACE ? g.hits : g.upsets} <small>of {RACE ? g.upsets : n}</small>
                 </dd>
               </div>
               <div>
@@ -259,8 +268,11 @@ function Scoreboard({ g, open, waiting, picks, news }) {
   );
 }
 
-// matches: open ones soonest first, live ones marked. results: finished ones, newest first (VLR lists the last 50).
-export default function Pickem({ matches, results }) {
+// matches: open ones soonest first, live ones marked. results: finished ones, newest first. soon: the next one that still
+// misses a team. from: the server's clock.
+export default function Pickem({ matches: listed, results, soon, from }) {
+  const now = useClock() ?? from;
+  const matches = listed.map((m) => ({ ...m, starts: startsIn(m.time, now), closed: m.live || m.time <= now })); // calls close when it starts
   const [picks, setPicks] = useState({});
   const [fresh, setFresh] = useState({});
   const [past, setPast] = useState([]); // results of the matches you called, newest first
@@ -283,8 +295,8 @@ export default function Pickem({ matches, results }) {
   };
 
   const g = grade(picks, past);
-  const open = matches.filter((m) => !m.live);
-  const shown = matches.filter((m) => !m.live || picks[m.id]); // a match you called stays in sight while it's played
+  const open = matches.filter((m) => !m.closed);
+  const shown = matches.filter((m) => !m.closed || picks[m.id]); // a match you called stays in sight while it's played
   const called = open.filter((m) => picks[m.id]).length;
   return (
     <>
@@ -292,7 +304,7 @@ export default function Pickem({ matches, results }) {
       <section className="stack">
         <SectionHead
           title="Open matches"
-          sub="These odds come from team ratings and, once they're posted, bookmaker prices. The match preview has the full model."
+          sub={open.length > 0 && "The model goes by team ratings, lineups and past meetings. The match preview shows how it gets to its number."}
         >
           {open.length > 0 && (
             <b className="chip" style={{ "--c": "var(--accent)" }}>
@@ -307,7 +319,10 @@ export default function Pickem({ matches, results }) {
             ))}
           </div>
         ) : (
-          <Empty>No match is open right now. They show up here as soon as both teams are known.</Empty>
+          <Empty>
+            No match is open right now. They show up here as soon as both teams are known.
+            {soon && ` Next on the schedule: ${soon.event}, ${shortDate(soon.time)}.`}
+          </Empty>
         )}
       </section>
       {g.calls.length > 0 && (

@@ -5,49 +5,37 @@ export const alt = "ValoXplorers: Valorant match intelligence";
 export const size = ogSize;
 export const contentType = "image/png";
 
-// The brand mark in halftone: its two strokes, each with the two colours it runs between.
-const MARK = [
-  {
-    points: [
-      [3, 5],
-      [16, 27],
-      [22, 27],
-      [9, 5],
-    ],
-    from: [255, 70, 85],
-    to: [255, 131, 48],
-  },
-  {
-    points: [
-      [29, 5],
-      [21, 5],
-      [16, 14],
-      [20, 21],
-    ],
-    from: [255, 197, 46],
-    to: [255, 70, 85],
-  },
-];
-const covers = (points, x, y) =>
+// The brand mark (app/icon.svg) in halftone: the ring and the two halves of the needle.
+const within = (points, x, y) =>
   points.reduce((odd, [ax, ay], i) => {
     const [bx, by] = points.at(i - 1);
     return ay > y !== by > y && x < ax + ((bx - ax) * (y - ay)) / (by - ay) ? !odd : odd;
   }, false);
+const MIDDLE = [
+  [18.6, 18.6],
+  [13.4, 13.4],
+];
+const MARK = [
+  [C.text, (x, y) => Math.abs(Math.hypot(x - 16, y - 16) - 13.5) < 1.5],
+  [C.orange, (x, y) => within([[23, 9], ...MIDDLE], x, y)],
+  [C.yellow, (x, y) => within([[9, 23], ...MIDDLE], x, y)],
+];
 
-// One dot per cell of the mark's grid, as big as the part of the cell that the stroke covers.
-const GAP = 17;
+// Dots two thirds of the mark's grid apart, each as big as the part of its cell that the shape covers.
+const N = 42;
+const GAP = 10;
 const PARTS = [0.125, 0.375, 0.625, 0.875];
-const mark = MARK.flatMap(({ points, from, to }) =>
-  Array.from({ length: 26 * 22 }, (_, i) => {
-    const [x, y] = [i % 26, Math.floor(i / 26)];
-    const share = PARTS.flatMap((dx) => PARTS.map((dy) => covers(points, x + 3 + dx, y + 5 + dy))).filter(Boolean).length / 16;
-    const c = `rgb(${from.map((v, k) => Math.round(v + ((to[k] - v) * y) / 22))})`;
+const mark = MARK.flatMap(([c, covers]) =>
+  Array.from({ length: N * N }, (_, i) => {
+    const [x, y] = [i % N, Math.floor(i / N)];
+    const at = (v) => 1 + (v * 30) / N;
+    const share = PARTS.flatMap((dx) => PARTS.map((dy) => covers(at(x + dx), at(y + dy)))).filter(Boolean).length / 16;
     return { x: (x + 0.5) * GAP, y: (y + 0.5) * GAP, r: GAP * 0.47 * Math.sqrt(share), c };
   }).filter((dot) => dot.r),
 );
 
 const CHIPS = [
-  ["Win odds", C.orange],
+  ["Win chances", C.orange],
   ["Veto lab", C.yellow],
   ["Role duels", C.pink],
   ["Player cards", C.violet],
@@ -64,13 +52,25 @@ export default async function Image() {
           </div>
           <div style={{ display: "flex", gap: 12, marginTop: 34 }}>
             {CHIPS.map(([text, colour]) => (
-              <div key={text} style={{ display: "flex", padding: "9px 16px", borderRadius: 99, fontSize: 24, color: C.on, background: colour }}>
+              <div
+                key={text}
+                style={{
+                  display: "flex",
+                  flexShrink: 0,
+                  padding: "9px 14px",
+                  borderRadius: 99,
+                  fontSize: 22,
+                  whiteSpace: "nowrap",
+                  color: C.on,
+                  background: colour,
+                }}
+              >
                 {text}
               </div>
             ))}
           </div>
         </div>
-        <Dots width={26 * GAP} height={22 * GAP} dots={mark} />
+        <Dots width={N * GAP} height={N * GAP} dots={mark} />
       </div>
     </Frame>,
     await ogOptions(),

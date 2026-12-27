@@ -18,44 +18,39 @@ const ROLES = ["All", "Duelist", "Initiator", "Controller", "Sentinel"];
 const SORTS = [
   ["rolePct", "Role score"],
   ["rating", "Rating"],
-  ["acs", "ACS"],
   ["kd", "K:D"],
-  ["kast", "KAST"],
+  ["kas", "KAS"],
   ["adr", "ADR"],
+  ["kpr", "Kills"],
+  ["apr", "Assists"],
   ["fkpr", "First kills"],
-  ["clp", "Clutches"],
-  ["hs", "Headshots"],
 ];
 const STEP = 20; // how many to show at a time below the podium: fills rows of five, four and two
-const COLUMNS = ["rating", "acs", "kd", "kast", "adr", "kpr", "apr", "fkpr", "fdpr", "clp", "hs"];
+const COLUMNS = ["rating", "kd", "kas", "adr", "kpr", "apr", "fkpr", "dpr"];
 
-// What the map can put on an axis: its name mid-sentence, and what it counts. Clutches stay off it: players VLR has no
-// clutch numbers for arrive here with 0%.
+// What the map can put on an axis: its name mid-sentence, and what it counts.
 const AXES = {
-  acs: ["ACS", "the game's combat score per round, from damage and kills"],
-  kast: ["KAST", "rounds with a kill, an assist, a survival or a traded death"],
-  rating: ["rating", "VLR's all-round score, where 1.00 is average"],
+  adr: ["ADR", "average damage per round"],
+  kas: ["KAS", "rounds with a kill, an assist or a survival"],
+  rating: ["rating", "kills, damage and survival together, where 1.00 is average"],
   rolePct: ["role score", "percentile among players of the same role"],
   kd: ["K:D", "kills per death"],
-  adr: ["ADR", "average damage per round"],
   kpr: ["kills per round"],
   apr: ["assists per round"],
   fkpr: ["first kills", "rounds they opened with a kill"],
-  fdpr: ["first deaths", "rounds in which they died first"],
-  hs: ["headshots", "share of shots that hit the head"],
+  dpr: ["deaths per round"],
   rounds: ["rounds played", "in the last 90 days"],
 };
 const ASKS = [
-  ["Firepower or consistency?", "acs", "kast"],
-  ["Who takes the first fight?", "fkpr", "fdpr"],
+  ["Firepower or consistency?", "adr", "kas"],
+  ["Does going first cost lives?", "fkpr", "dpr"],
   ["Kills or assists?", "kpr", "apr"],
-  ["Do headshots win duels?", "hs", "kd"],
   ["Does playing more help?", "rounds", "rating"],
 ];
 const title = (s) => s[0].toUpperCase() + s.slice(1);
 const show = (key, v) => (STAT_LABELS[key]?.[1] ?? String)(v);
 
-const START = { view: "cards", role: "All", sort: "rolePct", q: "", x: "acs", y: "kast" };
+const START = { view: "cards", role: "All", sort: "rolePct", q: "", x: "adr", y: "kas" };
 const ALLOWED = { view: VIEWS.map(([v]) => v), role: ROLES, sort: SORTS.map(([s]) => s), x: Object.keys(AXES), y: Object.keys(AXES) };
 
 // The choices live in the address after "#", so Back from a player returns to the same map and a view can be shared.
@@ -193,11 +188,7 @@ export default function PlayerExplorer({ players }) {
                     <td className="num dim">{i + 1}</td>
                     <td>
                       <Link href={`/player/${p.id}`} prefetch={false} className="row" style={{ gap: 10 }}>
-                        {p.photo ? (
-                          <img src={p.photo} alt="" width={30} height={30} style={{ borderRadius: 10, objectFit: "cover" }} />
-                        ) : (
-                          <Agent name={p.agents[0]?.agent ?? "jett"} size={30} />
-                        )}
+                        <Agent name={p.agents[0]?.agent ?? p.name} size={30} />
                         <span className="strong">{p.name}</span>
                         <span className="tiny dim">{p.team}</span>
                       </Link>
@@ -207,13 +198,13 @@ export default function PlayerExplorer({ players }) {
                     </td>
                     <td>
                       <span className="row" style={{ gap: 8 }}>
-                        <b style={{ width: 26 }}>{p.rolePct ?? "—"}</b>
-                        {p.rolePct != null && <TierBadge score={p.rolePct} />}
+                        <b style={{ width: 26 }}>{p.rolePct}</b>
+                        <TierBadge score={p.rolePct} />
                       </span>
                     </td>
                     {COLUMNS.map((c) => (
                       <td key={c} className="num" style={c === sort ? { fontWeight: 800 } : undefined}>
-                        {p[c] == null ? "—" : STAT_LABELS[c][1](p[c])}
+                        {STAT_LABELS[c][1](p[c])}
                       </td>
                     ))}
                     <td className="num">{p.rounds}</td>
@@ -246,19 +237,18 @@ function reading(r) {
 // lives on the same map; the medians are of the players shown.
 function PlayerMap({ players, everyone, found, x, y, set }) {
   const map = useMemo(() => {
-    const has = (p) => p[x] != null && p[y] != null;
     const axis = (key, marks) => {
-      const all = everyone.filter(has).map((p) => p[key]);
+      const all = everyone.map((p) => p[key]);
       const pad = (Math.max(...all) - Math.min(...all)) * 0.05;
       const [lo, hi] = [Math.min(...all) - pad, Math.max(...all) + pad];
       const at = (v) => (v - lo) / (hi - lo);
-      const values = players.filter(has).map((p) => p[key]);
+      const values = players.map((p) => p[key]);
       const mid = median(values);
       return { at, values, mid, ticks: ticks(lo, hi, marks).map((v) => [at(v), show(key, v)]) };
     };
     const [across, up] = [axis(x, 8), axis(y, 7)];
-    const lit = new Set(found?.filter(has).map((p) => p.id));
-    const dots = players.filter(has).map((p) => {
+    const lit = new Set(found?.map((p) => p.id));
+    const dots = players.map((p) => {
       const [px, py] = [across.at(p[x]), up.at(p[y])];
       return {
         id: p.id,
@@ -274,10 +264,10 @@ function PlayerMap({ players, everyone, found, x, y, set }) {
         faint: lit.size > 0 && !lit.has(p.id),
       };
     });
-    return { across, up, dots, lit, r: correlation(across.values, up.values), missing: players.length - dots.length };
+    return { across, up, dots, lit, r: correlation(across.values, up.values) };
   }, [players, everyone, found, x, y]);
 
-  const { across, up, dots, lit, r, missing } = map;
+  const { across, up, dots, lit, r } = map;
   // Picking the stat that's already on the other axis swaps the two.
   const pick = (side) => (e) =>
     set({ x, y, [side]: e.target.value, ...(e.target.value === (side === "x" ? y : x) && { [side === "x" ? "y" : "x"]: side === "x" ? x : y }) });
@@ -338,15 +328,12 @@ function PlayerMap({ players, everyone, found, x, y, set }) {
         <div className="axis end">{menu("x", x, "Stat going across")} →</div>
       </div>
       <p className="small muted" aria-live="polite">
-        {found?.length > 0 && (
+        {lit.size > 0 && (
           <b>
-            {lit.size
-              ? `${lit.size} ${lit.size === 1 ? "player" : "players"} lit up${lit.size < found.length ? `, VLR has no numbers for the other ${found.length - lit.size}` : ""}. `
-              : `VLR has no numbers on this pair for ${found.length === 1 ? found[0].name : `the ${found.length} players found`}. `}
+            {lit.size} {lit.size === 1 ? "player" : "players"} lit up.{" "}
           </b>
         )}
         Across these {dots.length} players, {nx[0]} and {ny[0]} {reading(r)} (r = {r.toFixed(2).replace("-", "−")}).
-        {missing > 0 && ` ${missing} more have no numbers for this pair on VLR.`}
       </p>
       <p className="tiny dim">
         {[nx, ny]

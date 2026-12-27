@@ -7,12 +7,13 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "test": "node --test lib/*.test.js"
+    "test": "node --test lib/*.test.js",
+    "sync": "node --env-file-if-exists=.env.local scripts/sync.mjs",
+    "copy": "node scripts/copy.mjs https://akkipaul2000.github.io/valoXplorers"
   },
   "dependencies": {
     "lucide-react": "^1.53.0",
     "next": "^16.5.3",
-    "node-html-parser": "^9.0.4",
     "react": "^19.3.0",
     "react-dom": "^19.3.0"
   },

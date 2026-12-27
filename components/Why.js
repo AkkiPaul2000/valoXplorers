@@ -13,7 +13,6 @@ const WHAT_IF = {
   players: "the role matchups don't matter",
   h2h: "past meetings don't matter",
   maps: "the maps don't matter",
-  market: "you don't trust the bookmakers",
   score: "the score so far doesn't count",
 };
 

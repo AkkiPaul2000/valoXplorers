@@ -1,6 +1,6 @@
-import { Link } from "@/components/widgets";
-import { Medal, Newspaper, Swords, Target, Trophy, Users } from "lucide-react";
-import { Poster } from "@/components/widgets";
+import { BrainCircuit, Medal, Swords, Target, Trophy, Users } from "lucide-react";
+import { Link, NotInCopy, Poster } from "@/components/widgets";
+import { COPY } from "@/lib/site";
 
 export const metadata = { title: "Page not found" };
 
@@ -11,7 +11,7 @@ const POOL = [
   ["players", "Players", Users],
   ["rankings", "Rankings", Medal],
   ["pickem", "Pick'em", Target],
-  ["news", "News", Newspaper],
+  ["model", "How it works", BrainCircuit],
 ];
 
 export default function NotFound() {
@@ -22,13 +22,13 @@ export default function NotFound() {
           <h1>
             This page didn&apos;t survive <span className="hl">the veto</span>
           </h1>
-          <p className="muted">That match, team, player or page isn&apos;t on VLR.</p>
-          <Link href="/" className="btn primary">
+          {COPY ? <NotInCopy /> : <p className="muted">We have no match, team, player or page at this address.</p>}
+          <Link href="/" className={COPY ? "btn" : "btn primary"}>
             Back home
           </Link>
         </div>
         <div className="cover" aria-hidden="true">
-          <Poster title="404" />
+          <Poster words={["404"]} />
           <b className="banned">Banned</b>
         </div>
       </section>

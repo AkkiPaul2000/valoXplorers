@@ -1,7 +1,6 @@
 "use client";
-import { Link } from "@/components/widgets";
 import { RotateCw } from "lucide-react";
-import { Poster } from "@/components/widgets";
+import { Link, Poster } from "@/components/widgets";
 
 // Next 16 passes retry() (it replaced reset()).
 export default function Error({ error, retry }) {
@@ -9,10 +8,8 @@ export default function Error({ error, retry }) {
     <div className="page">
       <section className="state">
         <div>
-          <h1>VLR.gg isn&apos;t answering right now</h1>
-          <p className="muted">
-            Pages that were already loaded stay up from the cache; this one needs fresh data. VLR sometimes slows down or turns away traffic for a few minutes.
-          </p>
+          <h1>This page called a timeout</h1>
+          <p className="muted">Something went wrong while putting it together. Trying again often helps, and the rest of the site still works.</p>
           <div className="row wrapflex">
             <button type="button" className="btn primary" onClick={() => retry()}>
               <RotateCw size={16} /> Try again
@@ -24,7 +21,7 @@ export default function Error({ error, retry }) {
           <p className="tiny dim">{error.digest ? `Error ${error.digest}` : error.message}</p>
         </div>
         <div className="cover">
-          <Poster title="Time Out" />
+          <Poster words={["Time", "Out"]} />
         </div>
       </section>
     </div>

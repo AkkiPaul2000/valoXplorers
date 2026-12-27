@@ -1,20 +1,19 @@
-import { pageMeta } from "@/lib/site";
-import { getGameAssets, getPhotoIndex, getPlayers, noAssets, safe, soon, toCard } from "@/lib/data";
+import { getGameAssets, getPlayers, toCard } from "@/lib/data";
+import { Outage } from "@/components/live";
 import PlayerExplorer from "@/components/PlayerExplorer";
-import { Outage, Page, SectionHead } from "@/components/ui";
+import { Page, SectionHead } from "@/components/ui";
+import { pageMeta } from "@/lib/site";
 
 export const metadata = pageMeta({
   title: "Valorant pro player stats & ratings",
   description:
-    "Rating, ACS, K:D, KAST, ADR and role scores for every pro Valorant player with 100+ rounds in the last 90 days, as collectible cards, a map or a table.",
+    "Rating, K:D, ADR, first kills and role scores for every pro Valorant player with 100+ rounds in the last 90 days, as collectible cards, a map or a table.",
   path: "/players",
 });
-export const revalidate = 3600;
 
 export default async function Players() {
-  const [players, photos, assets] = await Promise.all([safe(getPlayers(), []), soon(getPhotoIndex(), 2500, {}), getGameAssets().catch(() => noAssets)]);
-  // The model counts a missing stat as 0, so a player VLR hasn't rated would score 3 or 4: no score is truer.
-  const cards = players.map((p) => ({ ...toCard(p, assets, photos), rolePct: p.rating == null ? null : p.rolePct }));
+  const [players, assets] = await Promise.all([getPlayers(), getGameAssets()]);
+  const cards = players.map((p) => toCard(p, assets));
   return (
     <Page>
       <SectionHead

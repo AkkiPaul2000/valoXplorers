@@ -11,7 +11,7 @@ import { CountUp } from "./widgets";
 const REACH = 36; // how near a dot has to be to answer, in pixels
 const ARROWS = { ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 
-// Memoised, so moving the pointer over 340 dots redraws two of them. No prefetching: each page costs VLR requests.
+// Memoised, so moving the pointer over 340 dots redraws two of them. No prefetching: that would build hundreds of pages.
 const Dot = memo(function Dot({ d, n, at, tag, on, stop, shift, under }) {
   return (
     <Link
@@ -145,15 +145,15 @@ export default function DotMap({ dots, label, size = 11, names = 0, open, strip 
 
 const TILES = [
   ["rating", 2, 1],
-  ["acs", 0, 1],
   ["kd", 2, 1],
-  ["kast", 0, 100],
+  ["kas", 0, 100],
   ["adr", 0, 1],
+  ["kpr", 2, 1],
   ["fkpr", 1, 100],
 ];
 
 // A player among everyone in the same role, one stat at a time: press a stat and the whole role lines up along it.
-// me, peers (without me): { id, name, team, rating, acs, kd, kast, adr, fkpr } · role: "initiators"
+// me, peers (without me): { id, name, team, rating, kd, kas, adr, kpr, fkpr } · role: "initiators"
 export function Peers({ me, peers, role, color }) {
   const [stat, setStat] = useState("rating");
   // The share of peers below a value, a tie counting half: the same reading as the radar's.

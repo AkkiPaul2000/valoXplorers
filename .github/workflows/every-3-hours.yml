@@ -1,0 +1,20 @@
+# Has pages.yml make a new copy. That one has no schedule itself, because GitHub can keep the old files when a scheduled run
+# publishes the same commit again (github.com/actions/deploy-pages/issues/383). GitHub pauses this one after 60 days without
+# activity in the repository.
+name: Every 3 hours
+on:
+  schedule:
+    - cron: "17 */3 * * *"
+jobs:
+  start:
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - run: gh workflow run pages.yml --repo ${{ github.repository }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+      # GitHub mails nobody when a run started from here fails, but it does when this one fails. So this one fails too, if the last copy did.
+      - run: test "$(gh run list --repo ${{ github.repository }} --workflow pages.yml --status completed --limit 1 --json conclusion --jq '.[0].conclusion')" != failure
+        env:
+          GH_TOKEN: ${{ github.token }}

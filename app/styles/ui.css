@@ -1,7 +1,5 @@
 /* Surfaces, controls and small parts used on every page. */
-
 /* ---------- Surfaces ---------- */
-
 /* A panel is a data chip: soft corners and one cut one (plain round where corner-shape isn't supported). */
 .card {
   position: relative;
@@ -149,7 +147,6 @@
 }
 
 /* ---------- Controls: keys you can press ---------- */
-
 .btn {
   display: inline-flex;
   align-items: center;
@@ -246,6 +243,11 @@
   scale: 0.94;
 }
 
+.seg button:disabled {
+  opacity: 0.5;
+  pointer-events: none;
+}
+
 .seg [aria-pressed="true"],
 .seg [aria-current="page"] {
   color: var(--on);
@@ -339,26 +341,6 @@ a.chip:hover {
   width: min(260px, 100%);
 }
 
-.icon-btn {
-  display: inline-grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  border: 0;
-  border-radius: 10px;
-  background: none;
-  color: var(--dim);
-  cursor: pointer;
-  transition:
-    color 0.2s,
-    background-color 0.2s;
-}
-
-.icon-btn:hover {
-  color: var(--loss-ink);
-  background: color-mix(in srgb, var(--loss) 14%, transparent);
-}
-
 .tip {
   position: relative;
   display: inline-grid;
@@ -403,8 +385,13 @@ a.chip:hover {
   white-space: normal;
 }
 
-/* ---------- Logos, flags, agents ---------- */
+/* A card's head can be right under the site's header, so there the bubble opens downwards. */
+.card-head .tip:is(:hover, :focus)::after {
+  bottom: auto;
+  top: calc(100% + 8px);
+}
 
+/* ---------- Logos, agents ---------- */
 /* Many teams' marks are black and some are white: an outline in the opposite tone keeps both visible. */
 .logo {
   --edge: light-dark(rgb(17 20 43 / 0.4), rgb(236 240 255 / 0.9));
@@ -417,11 +404,6 @@ a.chip:hover {
   border-radius: 8px;
   background: var(--surface-2);
   flex-shrink: 0;
-}
-
-.flag {
-  font-size: 1.05em;
-  line-height: 1;
 }
 
 /* Logos sit on a pale plate in both themes: many teams' marks are black, some are white. */
@@ -499,26 +481,7 @@ a.chip:hover {
   animation: ping 1.6s cubic-bezier(0, 0, 0.2, 1) infinite;
 }
 
-/* Loading: a field of dots with a wave running through it. */
-.skeleton {
-  border-radius: var(--r);
-  color: var(--dim);
-  background: var(--dots) 0 0 / 16px 16px;
-  mask: linear-gradient(100deg, rgb(0 0 0 / 0.18) 30%, rgb(0 0 0 / 0.8) 50%, rgb(0 0 0 / 0.18) 70%) 0 0 / 300% 100%;
-  animation: shimmer 1.5s linear infinite;
-}
-
-@keyframes shimmer {
-  from {
-    mask-position: 150% 0;
-  }
-  to {
-    mask-position: 0 0;
-  }
-}
-
 /* ---------- Tables, lists and notes ---------- */
-
 .stat-tile {
   display: grid;
   gap: 6px;
@@ -610,50 +573,6 @@ tbody tr:hover {
 a.list-row:hover {
   translate: 4px 0;
   background: color-mix(in srgb, var(--accent) 12%, transparent);
-}
-
-.warnings {
-  display: grid;
-  gap: 6px;
-  list-style: none;
-}
-
-.warnings li,
-.rg {
-  display: flex;
-  gap: 10px;
-  align-items: flex-start;
-  padding: 11px 14px;
-  border-radius: 14px;
-  font-size: 13.5px;
-}
-
-.warnings li {
-  background: color-mix(in srgb, var(--orange) 15%, transparent);
-}
-
-.warnings svg {
-  flex-shrink: 0;
-  margin-top: 3px;
-  color: var(--orange-ink);
-}
-
-/* Responsible-gambling note, shown wherever prices are. */
-.rg {
-  color: var(--muted);
-  background: var(--surface-2);
-}
-
-.rg svg {
-  flex-shrink: 0;
-  margin-top: 2px;
-  color: var(--yellow-ink);
-}
-
-.rg a {
-  color: var(--text);
-  font-weight: 700;
-  text-decoration: underline;
 }
 
 @media (max-width: 720px) {

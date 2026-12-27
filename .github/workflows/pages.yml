@@ -1,0 +1,88 @@
+# The copy of the site on GitHub Pages, made by scripts/copy.mjs after every push to main and every 3 hours (every-3-hours.yml).
+# Needs Settings → Pages → Source: GitHub Actions, and the GRID key under Settings → Secrets and variables → Actions, as GRID_API_KEY.
+name: Copy to GitHub Pages
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+concurrency:
+  group: pages
+jobs:
+  copy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    permissions:
+      contents: read
+    outputs:
+      artifact: ${{ steps.upload.outputs.artifact_id }}
+    env:
+      NEXT_TELEMETRY_DISABLED: 1
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      # The matches from earlier runs, so this one only asks GRID for what's new. Anyone who opens a pull request can read this cache,
+      # and GRID's terms (5.2) don't allow passing its data on, so the matches are in there encrypted.
+      - uses: actions/cache/restore@v6
+        with:
+          path: |
+            .next/cache
+            grid.enc
+          key: copy-${{ github.run_id }}
+          restore-keys: copy-
+      - run: npm ci
+      - run: npm test
+      - name: New matches
+        run: |
+          mkdir -p .cache
+          openssl enc -d -aes-256-cbc -pbkdf2 -pass env:GRID_API_KEY -in grid.enc -out .cache/grid.json || rm -f .cache/grid.json # the first time, or a new key
+          npm run sync
+        env:
+          GRID_API_KEY: ${{ secrets.GRID_API_KEY }}
+      - name: Keep them for the next run
+        if: always() # after a failure too: the next run goes on from there
+        run: test ! -f .cache/grid.json || openssl enc -aes-256-cbc -pbkdf2 -pass env:GRID_API_KEY -in .cache/grid.json -out grid.enc
+        env:
+          GRID_API_KEY: ${{ secrets.GRID_API_KEY }}
+      - run: npm run copy
+      - uses: actions/cache/save@v6
+        if: always()
+        with:
+          path: |
+            .next/cache
+            grid.enc
+          key: copy-${{ github.run_id }}-${{ github.run_attempt }}
+      - run: echo ok > copy/${{ github.run_id }}.txt # see below
+      - id: upload
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: copy
+  publish:
+    needs: copy
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - id: pages
+        uses: actions/deploy-pages@v5
+      # GitHub can report success and go on showing the old files (github.com/actions/deploy-pages/issues/383), so look. It keeps
+      # a "not found" for 10 minutes, hence the wait before the second look.
+      - run: |
+          sleep 60
+          curl -fsS --retry 1 --retry-delay 660 --retry-all-errors "${PAGE%/}/$GITHUB_RUN_ID.txt" && exit
+          echo "::error title=Not online::GitHub still shows the copy from before. Run workflow publishes a new one."
+          exit 1
+        env:
+          PAGE: ${{ steps.pages.outputs.page_url }}
+      # The whole site in one file, which anyone signed in to GitHub could download until tomorrow. GRID's terms (5.2) rule that out.
+      - if: always()
+        run: gh api --method DELETE "repos/$GITHUB_REPOSITORY/actions/artifacts/${{ needs.copy.outputs.artifact }}"
+        env:
+          GH_TOKEN: ${{ github.token }}

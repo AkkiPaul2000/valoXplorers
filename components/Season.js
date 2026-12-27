@@ -3,7 +3,6 @@
 // so the server can't know what day it is for whoever opens it: "today" is drawn once the page is open.
 import { useEffect, useRef, useState } from "react";
 import { Link } from "./widgets";
-import { dateRange } from "@/lib/season";
 import { Orb, STATUS } from "./ui";
 
 const DAY = 864e5;
@@ -57,14 +56,14 @@ export default function Season({ from, to, lanes, items }) {
               prefetch={false}
               tabIndex={i === tab ? 0 : -1}
               onFocus={() => setTab(i)}
-              title={`${e.name} · ${dateRange(e.dates)}`}
-              aria-label={`${e.name}, ${e.dates.replace("—", " to ")}, ${e.status}`}
+              title={`${e.name} · ${e.dates}`}
+              aria-label={`${e.name}, ${e.dates.replace(/\s*–\s*/, " to ")}, ${e.status}`}
             >
               <span>
                 <Orb src={e.logo} size={22} name={e.name} />
                 <b className="ellipsis">{e.name}</b>
               </span>
-              <i data-past={e.status === "completed" ? "" : undefined} data-open={e.end ? undefined : ""} />
+              <i data-past={e.status === "completed" ? "" : undefined} />
             </Link>
           </li>
         ))}

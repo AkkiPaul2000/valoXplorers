@@ -1,86 +1,127 @@
 # ValoXplorers
 
-A VLR-style Valorant esports site built around match predictions: calibrated win probabilities, a graded call on every
-match with the case for and against it, role-vs-role player matchups, map pools with a simulated veto, and a track
-record measured on matches the model never saw. Next.js 16 with no UI library, in a light and a dark theme.
+Pro Valorant, forecast before it's played: a win chance for every match that you can pull apart, a veto you can play, and
+every pro as a card. Built on Riot's official match data, with Next.js 16, no UI library, and a light and a dark theme.
 
 ## Run
 
+You need Node 22.9 or newer and a free GRID key.
+
+1. Sign up at [riot.grid.gg/register](https://riot.grid.gg/register). Riot Games Open Access is free for non-commercial
+   projects by people who are at least 18, and rules out anything to do with betting.
+2. Put the key into a file called `.env.local` next to `package.json`. Git ignores that file; keep the key out of everything
+   else.
+
+   ```
+   GRID_API_KEY=your-key
+   ```
+
+3. Start it:
+
+   ```bash
+   npm install
+   npm run dev      # http://localhost:3000
+   ```
+
+The first start reads two years of matches, newest first. That takes about half an hour, and pages fill in meanwhile.
+
 ```bash
-npm install
-npm run dev      # http://localhost:3000 — the first load is slow while VLR pages are fetched
-npm test         # model, calls, freshness, request limits, bracket, betting, Pick'em, news, simulator and chart-layout checks
+npm run sync                     # the same without the site; ends with what your key covers: matches, results, players
+npm test
 npm run build && npm start
 ```
 
+## The rules that come with the data
+
+GRID's [Open Access terms](https://grid.gg/riot-open-access/) decide what this project can be. In short:
+
+- **No betting.** No odds, no prices, no links to bookmakers, no "value" picks. The site shows win chances, for fun.
+- **No model may be trained, tuned, tested or graded on the data** without GRID's written approval. So the weights in
+  `lib/model.js` stay as they were set before the site used this data, nothing measures how often they were right, and the
+  site says so.
+- **No passing the data on**: no API, no download, no data files in this repository. `.cache` stays on your machine.
+- **Say where it's from** wherever it shows: "Official Riot Esports Data powered by GRID", with GRID's logo and two notices
+  beside it (`app/layout.js`, `lib/og.js`). `public/grid.svg` is the logo from [grid.gg](https://www.grid.gg). The terms want
+  the one from GRID's documentation, which you see once you're logged in: if it's a different one, replace the file.
+- **When GRID asks** to correct or take out a player, do it promptly.
+- **When your access ends**, stop using the data at once: unpublish the copy (Settings → Pages), disable both workflows, delete
+  their caches (Actions → Caches) and the secret, and delete `.cache`.
+
 ## Pages
 
-- `/` — featured match you can play a hundred times, upcoming matches, the firmest calls, best prices, news, live events, best player in each role
-- `/matches`, `/results` — schedules grouped by day, filterable by tournament, with odds on every upcoming match; the next, closest and most one-sided match on top
-- `/pickem` — call single matches (the model's odds stay hidden until you do) and race it on a scoreboard with streak and upset calls, plus bracket challenges for the biggest running events (pick every match, winners and losers move through the bracket); all saved in your browser
-- `/match/[id]` — match center: a hundred-dot simulator, **the call** (who to pick, a grade, how calls that firm have done, the case for and against, a fair price), **why this number** (a walk from 50–50 through every factor; switch one off to see roughly where the chance lands without it), **what if** (the odds with one thing different: ratings alone, no bookmakers, every map going one way, the next map won or lost), **betting desk** (every book's price, best price per side, expected return, Kelly stakes on your bankroll, fair prices for handicaps / total maps / correct score), **veto lab** (play the veto, odds update live), role duels, map by map, Elo chart, H2H; closing prices once it's played
-- `/betting` — value board (what each side is worth next to what the best price pays), with what betting those signals has returned right beside it; bookmaker margins, the model against bookmakers on recent matches, and a bet journal (tracked bets settle against results; kept in your browser)
-- `/events`, `/event/[id]` — tournaments: the season on one strip; a connected bracket (point at a team to trace its path, model odds on every open match, "My picks" mode, **roll the rest** to play out one simulated future), title odds from 4,000 simulations of what's left, stages and written format, matches, prizes, rosters
-- `/news` — headlines by kind of story and by team, each with a poster set from its own words until the cover photo loads, linking to the full stories on VLR
-- `/players`, `/player/[id]` — every rated pro as a card (photo over main-agent art, rarity from role score), as a dot on a map of any two stats, or in a table; each player against everyone in their role, playstyle radar with compare, agent pool, trophy cabinet, career
-- `/team/[id]`, `/rankings` — rosters as cards, Elo journey with its turning points, map pool with every game; regions compared on one Elo axis, regional power rankings
-- `/model` — methodology and backtest: a hundred matches at its measured hit rate, to draw again and again next to a coin; what each grade of call has earned and the latest graded calls; calibration with the range luck allows; accuracy by rating gap
+- `/` — the featured match, which you can play a hundred times, what's up next, the clearest favourites, live tournaments, the best player in each role
+- `/matches`, `/results` — the schedule by day, by tournament if you like, with the win chance on every match ahead; and what's been played
+- `/match/[id]` — **the call** and the case for and against it; **why this number**, a walk from 50–50 through everything that moved it, where each step can be switched off; **what if**; a **veto lab**; role duels, map by map, attack and defence, form, past meetings. Once it's on: the score, round by round, and a scoreboard
+- `/pickem` — call matches before you see the win chance, and get graded as results come in; saved in your browser. With GRID's approval (see above), `RACE` in `lib/pickem.js` brings back the race against the model
+- `/events`, `/event/[id]` — the season on one strip; each tournament's stages, standings and best players
+- `/players`, `/player/[id]` — everyone with 100 rounds in 90 days, as a card, on a map of any two stats, or in a table; one player against all others in the role
+- `/rankings`, `/team/[id]` — ratings by region; a team's rating over time, its map pool and its lineup
+- `/model` — how the win chance works, and its limits
 
-## Predictions
+## The win chance
 
-`lib/model.js` turns parsed pages into odds and `lib/decision.js` turns odds into a call: strong pick from 70%, lean from
-60%, toss-up under that. The rating core has two fitted numbers: a scale for VLR's Elo gap, with points below 1600
-counting triple, and an edge for a team in its region's top 10 over one outside it. It learns from the last three years
-of the 64 best teams (about 4,200 matches) and refits itself as results come in.
+Five steps, in `lib/model.js`; `/model` explains them to readers.
 
-Checked in December 2026 on the 287 rated matches played between 13 October and 23 December by teams chosen before then,
-with everything fitted on earlier matches:
+1. **Rating.** Plain Elo over two years of series (`lib/stats.js`), up to 32 points a series. Teams start at 1500, in
+   Challengers and qualifiers at 1300, in Game Changers at 1200.
+2. **Role vs role.** The last lineup's numbers from 90 days, scored by role, player against player.
+3. **Past meetings** of the last 12 months.
+4. **Maps.** Before the veto, the likely maps only shape the scorelines. The real ones move the chance.
+5. **The score**, once it's on: maps won, and rounds on the current one.
 
-| | Winners called | Brier | Log loss |
-| --- | --- | --- | --- |
-| Previous core | 71.8% | 0.192 | 0.571 |
-| This core | 73.9% | 0.182 | 0.543 |
+A finished match shows the chance from before it, worked out only from what had been played by then. `lib/decision.js` turns a
+chance into words: clear favourite, slight favourite, toss-up.
 
-The grades held up on the same matches: strong picks won 120 of 148 (81%), leans 49 of 67 (73%), toss-ups 43 of 72 (60%).
-Between two top-10 teams calls are much harder: 62% right over the 15 months before, and 37 of 63 on these matches, no
-better than the previous core. Strong picks there have too few unseen matches (19) to judge.
+## How the data gets in
 
-The better-calibrated odds are the firm result. The extra winners are not: they all come from the top-10 edge, which was
-first noticed on part of these matches, and the two cores pick differently on only 18 of them (12 to 6). `/model` keeps
-the running record; it applies today's top-10 lists to older matches, a little hindsight the table above doesn't have.
-In 33 of the 287 matches VLR had written a new lineup's Elo back onto its first matches, which nobody knew at the time.
-With the last Elo known then, both cores do slightly better (72.2% and 75.5% of 277, log loss 0.559 and 0.534), so the
-comparison stands.
+`lib/grid.js` is the only file that talks to GRID. It keeps a trimmed copy of everything in `.cache/grid.json` and in memory,
+and stays under GRID's limits (20 schedule requests and 180 match requests a minute). `instrumentation.js` starts it with
+the server, and from then on it looks every minute: at live matches each time, at the schedule every five minutes, and at a
+finished match once a day for three days, because GRID corrects some. Live data runs about five minutes behind the broadcast.
+Matches older than two years are dropped.
 
-Two rules were added after that check, so the numbers above don't include them. A team from 1800 Elo up counts as top 10
-even when it isn't in VLR's lists (`isRanked`): four strong teams were missing in December 2026, all of them top 10 in
-October. And a team whose Elo VLR has taken down goes by the last one the site saw.
+A match GRID calls inaccurate counts when its maps add up to its score, and its page says so. Photos, countries and real names
+aren't part of Open Access, and not every match has a veto. A new agent gets its role from the game's own data, and its picture
+once its number is in `AGENT_IDS` (`components/ui.js`).
 
-Maps of a series share some form, because sweeps are more common than independent maps would give (60% of 3,098 series,
-against 56%). The likely veto follows what each team plays most and only moves the winner's odds once the real one is
-out. During a series the odds follow the maps won, starting from the last prices bookmakers offered before it (kept if
-its page or a list was opened shortly before). A number VLR leaves blank for a player counts as average. Form, momentum,
-layoffs, schedule strength, event tier, region and recency weighting were tested and left out. So was giving a new
-lineup part of the Elo VLR takes from it, because it didn't call winners better; the call only warns about it
-(`startedOver`). The weight for player stats can't be settled with what VLR keeps, so it is a cautious value; the
-comments in `lib/model.js` say what each weight rests on.
+Pages read that store through `lib/data.js` and are drawn anew for every visit, which takes milliseconds. An open page
+refreshes itself once a minute (`AutoRefresh` in `components/widgets.js`). "Updated 2m ago" is the age of the data, so it
+keeps counting when GRID doesn't answer. Run one instance: each one asks GRID for itself, and GRID's limits go by key. The copy
+on GitHub is one too, for a few minutes every three hours.
 
-Bookmaker prices get 75% of the final say when there are any, and all of it when VLR hasn't rated both teams: a model
-that knows next to nothing would call every long shot a bargain. The 75% was set by hand, then checked on 416 matches of
-2026 with prices: the best share is 74% (90% range 52% to 99%). Log loss is 0.577 for the mix, 0.580 for prices alone
-and 0.606 for ratings alone; the mix called 69% of winners, the ratings 66%. The grades hold for the mix too: strong
-picks won 125 of 151 (83%), leans 89 of 132 (67%), toss-ups 75 of 133 (56%). So "Calls this firm" compares a call with
-prices to past calls that had them too (`getMarketRecord`), and one without to the backtest's. A bookmaker's margin
-comes off by the power method (`fairProb`), because taking it off in proportion makes favourites look weaker than they
-are: log loss is 0.004 lower over 586 matches, though only 0.001 lower on the 170 that weren't used to find it. Leaving
-matches with a new lineup to the bookmakers alone was tested too: it helped on the 25 matches since October that
-suggested it and hurt on 146 earlier ones, so it's not in.
+Agent portraits, colours, roles and map art come from [valorant-api.com](https://valorant-api.com). The pictures go through the
+site's own address (`rewrites` in `next.config.mjs`), because Next's image optimizer gives an outside one only 7 seconds, and the
+originals are up to 5 MB. So the very first visit can wait half a minute for some of them. After that they're kept for a month.
+
+## The copy on GitHub Pages
+
+GitHub Pages can only serve files. So every 3 hours, and after every push to `main`, `.github/workflows/pages.yml` gets the
+new matches (`npm run sync`), runs the app on GitHub's machines, saves its pages (`scripts/copy.mjs`) and publishes them.
+
+To set it up:
+
+1. Settings → Secrets and variables → Actions → New repository secret: `GRID_API_KEY`, with your key.
+2. Settings → Pages → Source: GitHub Actions.
+3. In a fork: put your address into the `copy` script in `package.json`.
+4. Actions → Copy to GitHub Pages → Run workflow. The first run takes about 45 minutes, later ones a few.
+
+Good to know:
+
+- Scores and chances are as old as the copy. Start times count on in the browser.
+- It has the lists and everything they link to, then older matches until it's 500 MB (GitHub's limit is 1 GB). Names of
+  what isn't in it are plain text there.
+- When something goes wrong, the last copy stays up and the run says why.
+- Between runs GitHub keeps the matches encrypted with your key, as anyone could read that cache otherwise.
+- GitHub pauses the schedule after 60 days without activity here. Actions → Every 3 hours has a button to resume it.
+
+`npm run copy` makes the same files in `copy/`. It leaves its own build behind, so run `npm run build` before the next
+`npm start`.
 
 ## Design
 
-The dot is the unit of the whole site, because every number here is a chance out of a hundred: probabilities are rows of
-dots, "Play it 100 times" drops one dot per simulated series, players and teams are dots on a map, and the background is
-a field of dots that swells into a different figure for each section.
+The dot is the unit of the whole site, because every number here is a chance out of a hundred: chances are rows of dots, "Play
+it 100 times" drops one dot per simulated series, rounds are dots on a strip, players and teams are dots on a map, and the
+background is a field of dots that swells into a different figure for each section.
 
 - **Themes.** `app/styles/tokens.css` writes every colour once, as `light-dark(light, dark)`. The first visit follows the
   system; the switch in the header saves a choice in the browser and sets `data-theme` on `<html>`, which only flips
@@ -98,68 +139,9 @@ a field of dots that swells into a different figure for each section.
 
 ## SEO
 
-Every page has its own title, description, canonical URL, share card and one `h1`; detail pages add breadcrumbs and
-structured data (`SportsEvent` for matches and tournaments, `SportsTeam`, `ProfilePage` for players, `BreadcrumbList`,
-and `WebSite` + `Organization` on the home page). `/sitemap.xml` lists the sections, upcoming and recent matches, live
-tournaments, ranked teams and the top 150 players; `/robots.txt` points to it. Metadata always renders in `<head>`
-(`htmlLimitedBots` in `next.config.mjs`), and pages showing the "VLR isn't answering" state are marked noindex.
+Every page has its own title, description, canonical URL and one `h1`. Matches, teams, players and tournaments have a share card
+of their own, and add breadcrumbs and structured data. `/sitemap.xml` lists the sections, upcoming and recent matches, running tournaments, ranked teams and the
+top 150 players; `/robots.txt` points to it. Metadata always renders in `<head>` (`htmlLimitedBots` in `next.config.mjs`).
 
-URLs use `NEXT_PUBLIC_SITE_URL` if set (set it for a custom domain), else Vercel's production domain. After deploying,
-submit `https://<your-domain>/sitemap.xml` in Google Search Console and Bing Webmaster Tools.
-
-## Data
-
-Scraped from [VLR.gg](https://www.vlr.gg), which has no public API. VLR refuses an IP's connections for hours after a
-burst of requests, so the scraper stays well under that: parsed results are cached (1 minute to a month, by page type
-and how close the match is), at most 2 requests run at once and start at least half a second apart, and two renders
-wanting the same page share one download. Lists (schedules, home cards, brackets, Pick'em) go by the rankings page, the
-last Elo the 64-team pass below saw for teams it leaves out, and bookmaker prices where there are any (`getListOdds`),
-so they name the same favourite as the match page unless it's close to a coin flip. That costs one VLR page per match;
-only a match's own page runs the full model, which reads about 5. Keep new features inside that budget. When a team's
-own page has no Elo (VLR hides it while a lineup changes), a match page uses the same rating as lists. Links load the
-next page early only on hover, focus or touch (`Link` in `components/widgets.js`), and those in lists of matches,
-events, teams and players not at all (`prefetch={false}`), because each is a page our server has to build. If VLR
-changes its markup, `lib/vlr.js` is the only file to fix.
-
-Pages are read again only when they may have changed. A match page is read every minute while it's live, every 2 minutes
-in the hour before, every 10 on the day and hourly before that, then once more half a day after it ends and kept for a
-month. A team's pages are read when VLR's rankings or latest results show it has played, otherwise once a day. The model
-is refitted every hour from the 64 best-rated teams, downloading only those that have played or whose copy is a day old.
-In a simulated day with every main page open and 20 teams playing, this halved the requests to VLR (8,834 to 4,366).
-Prices for lists came later. They add about 300 on such a day, because the home page reads the next 10 matches anyway
-and copies of the others are good for 3 hours or more; a day with nothing but a list open costs 400 (quiet) to 2,400
-(busy) match pages, where it used to cost none. A build went from 172 to 32, because the 64-team pass is now left to the
-running site: a first start with an empty cache reads about 330 pages in its first minutes (the 64 teams, the prices of
-up to 50 matches and the 200 finished matches of the betting record, each group one page at a time), and pages show no
-track record until the teams are done.
-
-The limits count per server process. Several instances (or serverless functions) each count for themselves, so together
-they can go over them; keep it to one instance, or share the count in a store they all reach.
-
-Open pages keep themselves current. Once the copy on screen is as old as the page's window (a minute for a live match, an
-hour for one days away), `AutoRefresh` in `components/widgets.js` asks our own server whether there is a newer one and
-swaps it in without a reload, so typed stakes, veto steps and scroll stay. It rests while the tab is hidden or offline.
-On a match page `Moved` says how far the odds have shifted since the visitor last looked.
-
-In development every VLR page is also saved to `.cache/vlr/`, so reworking parsers and pages re-reads HTML instead of
-re-hitting VLR: copies younger than `VLR_CACHE_MINUTES` (default 30) are used as they are, and any saved copy is used
-when VLR is unreachable.
-
-VLR lists brackets column by column without saying which match feeds which, so `lib/bracket.js` links them by the
-standard layouts (halving columns pair up winners, upper-bracket losers drop into same-size lower-bracket rounds,
-crossed over unless VLR's placed teams say otherwise). Pages it can't read fall back to VLR's plain columns.
-
-Bookmaker prices come from the four books VLR lists on match pages (GG.BET, Thunderpick, Rainbet, Shuffle); finished
-matches keep only the winner's pre-match price. The value board costs one VLR page per match; the model-vs-bookmakers
-check reads the 200 latest finished matches between ranked teams, each kept for a month. Betting maths is in
-`lib/betting.js`: stakes are a quarter (or half) of the Kelly stake, capped at 3% of the bankroll, because the estimate
-is never exactly right. For more books (Pinnacle, the sharp benchmark) and markets beyond the match winner, an odds API
-such as OddsPapi or Odds-API.io has a free tier; it needs an API key.
-
-Tournament formats and facts (tier, venue, organizer, patch) come from [Liquipedia](https://liquipedia.net/valorant)'s
-API under CC-BY-SA 3.0, at most one request every 2 seconds and cached for a day. Their API terms ask for contact
-info in the User-Agent: set `LIQUIPEDIA_CONTACT` (for example an email or URL) to include yours.
-
-Agent portraits, colours and map art come from [valorant-api.com](https://valorant-api.com) (Riot's assets, used under
-Riot's fan-content policy) and go through Next's image optimizer. A picture it can't download within 7 seconds then
-loads straight from there (`PICTURE_SCRIPT` in `app/layout.js`).
+Set `NEXT_PUBLIC_SITE_URL` to the address the site runs at, for these links and pictures. On GitHub Pages all pages share one
+card, and there's no sitemap or robots.txt.

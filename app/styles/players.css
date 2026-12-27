@@ -1,8 +1,6 @@
 /* Player cards, podiums, and player, team and ranking pages. */
-
 /* ---------- Player card: a dark foil in both themes, coloured by the player's main agent ----------
    It's shown from 110px (a podium on a phone) to 300px wide (a profile), so sizes follow the card: 1cqi is 1% of it. */
-
 .pcard {
   color-scheme: dark;
   container-type: inline-size;
@@ -59,13 +57,8 @@
   height: auto !important;
   aspect-ratio: 1.1;
   z-index: -1;
-  opacity: 0.5;
-  mask-image: linear-gradient(to bottom, #000 40%, transparent 92%);
-}
-
-/* Without a photo the agent's art moves forward a little, so the face in front has company. */
-.pcard:not(.has-photo) .pcard-agent {
   opacity: 0.7;
+  mask-image: linear-gradient(to bottom, #000 40%, transparent 92%);
 }
 
 .pcard-top {
@@ -111,23 +104,21 @@
   margin-top: 6cqi;
 }
 
-/* Photos end in a straight cut at the chest: they fade out before it. */
-.pcard-photo {
+/* The first letter of the name fades out before the text below. */
+.pcard-face {
   position: absolute;
   left: 18%;
   bottom: 35%;
   width: 64%;
   height: auto;
   aspect-ratio: 1;
-  object-fit: contain;
-  object-position: bottom;
   mask-image: linear-gradient(#000 62%, transparent 96%);
   transition: transform 0.5s var(--spring);
 }
 
-/* The agent face stand-in: smaller and higher, so the badge and name below leave it alone. It's a square cut from a
-   larger picture, so every side fades out. */
-.pcard-photo.face {
+/* An agent's face: smaller and higher, so the badge and name below leave it alone. It's a square cut from a larger
+   picture, so every side fades out. */
+.pcard-face.face {
   left: 28%;
   bottom: 47%;
   width: 49%;
@@ -135,7 +126,7 @@
   mask-composite: intersect;
 }
 
-.pcard-photo.initial {
+.pcard-face.initial {
   display: grid;
   place-items: center;
   font-family: var(--display);
@@ -149,7 +140,7 @@
   display: none;
 }
 
-.pcard:hover .pcard-photo {
+.pcard:hover .pcard-face {
   transform: translateY(-5px) scale(1.05);
 }
 
@@ -219,13 +210,13 @@
   color: #fff;
 }
 
-/* Two to a row on a phone: the text can't shrink with the card, so the photo moves up. */
+/* Two to a row on a phone: the text can't shrink with the card, so the face moves up. */
 @container (max-width: 200px) {
-  .pcard-photo {
+  .pcard-face {
     bottom: 40%;
   }
 
-  .pcard-photo.face {
+  .pcard-face.face {
     bottom: 49%;
   }
 }
@@ -239,11 +230,11 @@
     display: none;
   }
 
-  .pcard-photo {
+  .pcard-face {
     bottom: 27%;
   }
 
-  .pcard-photo.face {
+  .pcard-face.face {
     bottom: 33%;
   }
 }
@@ -283,13 +274,16 @@
   }
 }
 
+.pros td > a.row {
+  width: max-content;
+}
+
 /* The last column stays clear of the panel's cut corner. */
 .pros :is(th, td):last-child {
   padding-right: 26px;
 }
 
 /* ---------- Places: gold, silver and bronze carry dark text in both themes ---------- */
-
 [data-place="1"] {
   --medal: #ffcf4a;
 }
@@ -332,6 +326,11 @@
 
 .podium > * {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.podium h3 {
+  overflow-wrap: anywhere;
 }
 
 .podium > :first-child {
@@ -382,7 +381,6 @@
 }
 
 /* ---------- A plane of dots, one per player or team (components/DotMap.js) ---------- */
-
 .dotmap {
   position: relative;
   container-type: size;
@@ -534,7 +532,6 @@
 }
 
 /* ---------- The map of every pro ---------- */
-
 .finder {
   flex: 1;
   justify-content: flex-end;
@@ -676,7 +673,6 @@
 }
 
 /* ---------- The regions on one Elo axis: rows touch, so the grid lines run through ---------- */
-
 .regions {
   display: grid;
 }
@@ -745,10 +741,10 @@
 }
 
 /* ---------- Profiles ---------- */
-
 /* The matches that shaped a rating, beside its chart. */
 .moments {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-content: center;
 }
 
@@ -959,34 +955,6 @@
   color: var(--text);
 }
 
-/* Every placement as a medal or a number. */
-.shelf {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  margin: 10px 0 14px;
-}
-
-.shelf .place {
-  transition: scale 0.3s var(--spring);
-}
-
-.shelf .place:hover {
-  scale: 1.25;
-}
-
-/* Where they finished: a medal, or a plain badge that reads in both themes. */
-.finish {
-  --tier: var(--medal, var(--surface-2));
-  min-width: 58px;
-  padding: 4px 9px 2px;
-  justify-content: center;
-}
-
-.finish:not([data-place]) {
-  color: var(--text);
-}
-
 /* Teams over the years, the current one on top. */
 .career {
   display: grid;
@@ -1104,6 +1072,11 @@
     display: contents;
   }
 
+  .thero h1 {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
   .thero .logo-orb {
     --s: 76px !important;
     grid-row: span 2;
@@ -1135,6 +1108,10 @@
     font-size: 1.5rem;
   }
 
+  .podium h3 {
+    font-size: 0.85rem;
+  }
+
   .step {
     margin-top: 8px;
   }
@@ -1160,6 +1137,10 @@
 
   .lists .list-row {
     gap: 9px;
+  }
+
+  .lists .tag {
+    display: none;
   }
 
   .region > :first-child {

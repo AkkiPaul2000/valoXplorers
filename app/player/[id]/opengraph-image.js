@@ -1,32 +1,27 @@
 import { ImageResponse } from "next/og";
-import { getGameAssets, getPlayerProfile, getPlayers, noAssets } from "@/lib/data";
+import { getGameAssets, getPlayer, getPlayers } from "@/lib/data";
 import { C, Frame, Hundred, display, fit, ogOptions, ogSize, picture } from "@/lib/og";
 
 export const alt = "Player card";
 export const size = ogSize;
 export const contentType = "image/png";
-export const revalidate = 3600;
 
 const ROLES = { Duelist: C.red, Initiator: C.yellow, Controller: C.violet, Sentinel: C.mint };
 
 export default async function Image({ params }) {
   const { id } = await params;
-  const [profile, players, assets] = await Promise.all([
-    getPlayerProfile(id).catch(() => null),
-    getPlayers().catch(() => []),
-    getGameAssets().catch(() => noAssets),
-  ]);
+  const [profile, players, assets] = await Promise.all([getPlayer(id), getPlayers(), getGameAssets()]);
   const row = players.find((p) => p.id === id);
   const art = assets.agents[profile?.agents?.[0]?.agent];
-  const photo = await picture(profile?.photo);
+  const portrait = await picture(art?.portrait);
   const name = profile?.name ?? "Player";
   const colour = ROLES[row?.role] ?? C.muted;
   const stats = row
     ? [
-        ["Rating", row.rating?.toFixed(2)],
-        ["ACS", row.acs?.toFixed(0)],
-        ["K:D", row.kd?.toFixed(2)],
-        ["KAST", row.kast == null ? null : `${Math.round(row.kast * 100)}%`],
+        ["Rating", row.rating.toFixed(2)],
+        ["K:D", row.kd.toFixed(2)],
+        ["ADR", row.adr.toFixed(0)],
+        ["KAS", `${Math.round(row.kas * 100)}%`],
       ]
     : [];
   return new ImageResponse(
@@ -45,8 +40,8 @@ export default async function Image({ params }) {
             background: `linear-gradient(200deg, ${art?.colors?.[0] ?? C.violet}, #12152b 88%)`,
           }}
         >
-          {photo ? (
-            <img src={photo} width={380} height={380} style={{ objectFit: "contain" }} />
+          {portrait ? (
+            <img src={portrait} width={430} height={430} style={{ objectFit: "cover" }} />
           ) : (
             <div style={{ display: "flex", alignSelf: "center", fontSize: 150, ...display }}>{name.slice(0, 2)}</div>
           )}
@@ -56,10 +51,10 @@ export default async function Image({ params }) {
           {row && (
             <div style={{ display: "flex", alignItems: "center", gap: 18, marginTop: 14, fontSize: 32 }}>
               <div style={{ display: "flex", padding: "7px 20px", borderRadius: 99, color: C.on, background: colour }}>{row.role}</div>
-              {row.rolePct != null && `Role score ${row.rolePct}`}
+              {`Role score ${row.rolePct}`}
             </div>
           )}
-          {row?.rolePct != null && (
+          {row && (
             <div style={{ display: "flex", marginTop: 26 }}>
               <Hundred rows={4} gap={25.6} colour={(i) => (i < row.rolePct ? colour : C.unlit)} />
             </div>
@@ -68,7 +63,7 @@ export default async function Image({ params }) {
             {stats.map(([label, value]) => (
               <div key={label} style={{ display: "flex", flexDirection: "column" }}>
                 <div style={{ display: "flex", fontSize: 26, color: C.muted }}>{label}</div>
-                <div style={{ display: "flex", fontSize: 50, ...display }}>{value ?? "–"}</div>
+                <div style={{ display: "flex", fontSize: 50, ...display }}>{value}</div>
               </div>
             ))}
           </div>

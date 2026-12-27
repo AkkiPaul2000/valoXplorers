@@ -1,5 +1,4 @@
 /* Reset, type, layout helpers and motion shared by every page. */
-
 *,
 *::before,
 *::after {
@@ -9,6 +8,7 @@
 }
 
 html {
+  overflow-x: hidden;
   scroll-behavior: smooth;
   scroll-padding-top: 156px;
   background: var(--bg);
@@ -24,12 +24,23 @@ body {
     sans-serif;
   font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
-  overflow-x: hidden;
+  overflow-x: clip; /* hidden on html isn't enough: phones still make room for what sticks out */
 }
 
 a {
   color: inherit;
   text-decoration: none;
+}
+
+.inline-link {
+  color: var(--text);
+  font-weight: 700;
+  text-decoration: underline;
+}
+
+/* To a page that isn't in the copy on GitHub Pages (scripts/copy.mjs) */
+a:not([href]) {
+  pointer-events: none;
 }
 
 img {
@@ -56,7 +67,6 @@ select {
 }
 
 /* ---------- Type: one variable family, wide for headlines and scores, normal width for controls ---------- */
-
 h1,
 h2,
 h3,
@@ -93,7 +103,6 @@ b.display,
 }
 
 /* From about 24px up, 3:1 is enough contrast, so big type carries more colour than the -ink tokens. */
-
 /* A highlighted phrase or number: the section's colour, and in a headline it stretches when you touch it. */
 .hl {
   color: light-dark(oklch(from var(--accent) 0.6 c h), var(--accent));
@@ -105,7 +114,6 @@ h1:hover .hl {
 }
 
 /* ---------- Layout ---------- */
-
 .wrap {
   position: relative;
   z-index: 1;
@@ -264,7 +272,6 @@ h1:hover .hl {
 }
 
 /* ---------- Motion ---------- */
-
 @supports (animation-timeline: view()) {
   @media (prefers-reduced-motion: no-preference) {
     .reveal {
@@ -404,18 +411,11 @@ h1:hover .hl {
 @media (forced-colors: active) {
   i,
   .pull,
-  .edge,
   .dot,
-  .luck,
   .meter,
-  .bucket,
-  .gap,
   .legend,
   .radar-dot,
   .prob-track,
-  .drift,
-  .hundred,
-  .roll,
   .logo-orb,
   .pcard,
   .maptile,

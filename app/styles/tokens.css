@@ -90,57 +90,46 @@
 }
 
 /* Rooms: every section owns a hue. The page takes it from the lit nav link; a block with data-room borrows
-   it, so on the home page a section's colour tells you where it leads. */
+   it, so on the home page a section's colour tells you where it leads. ($=: on GitHub Pages an address starts
+   with the repo's name.) */
 [data-room="home"],
-.nav [href="/"] {
+.nav [href$="/"] {
   --accent: var(--red);
 }
 
-:root:has(.nav [href="/matches"][aria-current]),
+:root:has(.nav [href$="/matches"][aria-current]),
 [data-room="matches"],
-.nav [href="/matches"] {
+.nav [href$="/matches"] {
   --accent: var(--orange);
 }
 
-:root:has(.nav [href="/events"][aria-current]),
+:root:has(.nav [href$="/events"][aria-current]),
 [data-room="events"],
-.nav [href="/events"] {
+.nav [href$="/events"] {
   --accent: var(--yellow);
 }
 
-:root:has(.nav [href="/pickem"][aria-current]),
+:root:has(.nav [href$="/pickem"][aria-current]),
 [data-room="pickem"],
-.nav [href="/pickem"] {
+.nav [href$="/pickem"] {
   --accent: var(--pink);
 }
 
-:root:has(.nav [href="/betting"][aria-current]),
-[data-room="betting"],
-.nav [href="/betting"] {
-  --accent: var(--mint);
-}
-
-:root:has(.nav [href="/news"][aria-current]),
-[data-room="news"],
-.nav [href="/news"] {
-  --accent: var(--blue);
-}
-
-:root:has(.nav [href="/players"][aria-current]),
+:root:has(.nav [href$="/players"][aria-current]),
 [data-room="players"],
-.nav [href="/players"] {
+.nav [href$="/players"] {
   --accent: var(--violet);
 }
 
-:root:has(.nav [href="/rankings"][aria-current]),
+:root:has(.nav [href$="/rankings"][aria-current]),
 [data-room="rankings"],
-.nav [href="/rankings"] {
+.nav [href$="/rankings"] {
   --accent: var(--cyan);
 }
 
-:root:has(.nav [href="/model"][aria-current]),
+:root:has(.nav [href$="/model"][aria-current]),
 [data-room="model"],
-.nav [href="/model"] {
+.nav [href$="/model"] {
   --accent: var(--lime);
 }
 

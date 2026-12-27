@@ -1,8 +1,7 @@
-import { Link } from "@/components/widgets";
 import Image from "next/image";
 import { notFound } from "next/navigation";
-import { ArrowUpRight, Award, BriefcaseBusiness, ChartScatter, Crosshair, Radar, Swords, Trophy, Users } from "lucide-react";
-import { getGameAssets, getPlayerProfile, getPlayers, noAssets, toCard } from "@/lib/data";
+import { BriefcaseBusiness, ChartScatter, Crosshair, Radar, Swords, Trophy, Users } from "lucide-react";
+import { getGameAssets, getPlayer, getPlayers, toCard } from "@/lib/data";
 import { RADAR, primaryRole, radarProfile } from "@/lib/model";
 import { playstyle } from "@/lib/playstyle";
 import { Peers } from "@/components/DotMap";
@@ -10,7 +9,6 @@ import {
   CardHead,
   Crumbs,
   Empty,
-  Flag,
   JsonLd,
   Logo,
   Page,
@@ -19,23 +17,20 @@ import {
   ROLE_META,
   STAT_LABELS,
   TierBadge,
+  ours,
   pct,
   resultOf,
   shortDate,
-  Outage,
 } from "@/components/ui";
+import { Link, RadarChart, Tilt } from "@/components/widgets";
 import { absolute, pageMeta } from "@/lib/site";
-import { RadarChart, Tilt } from "@/components/widgets";
-
-export const revalidate = 3600;
-export const generateStaticParams = async () => [];
 
 const summary = (profile, row) =>
-  `${profile.name}${profile.real ? ` (${profile.real})` : ""}${profile.team ? `, ${profile.team.name}` : ""}: Valorant ${row?.rating != null ? `${row.role.toLowerCase()} rated ${row.rating.toFixed(2)} with ${Math.round(row.acs)} ACS over the last 90 days` : "stats over the last 90 days"}, agent pool, results and earnings.`;
+  `${profile.name}${profile.team ? `, ${profile.team.name}` : ""}: Valorant ${row ? `${row.role.toLowerCase()} rated ${row.rating.toFixed(2)} with ${Math.round(row.adr)} damage a round over the last 90 days` : "stats over the last 90 days"}, agent pool, results and tournaments.`;
 
 export async function generateMetadata({ params }) {
   const { id } = await params;
-  const [profile, players] = await Promise.all([getPlayerProfile(id).catch(() => undefined), getPlayers().catch(() => [])]);
+  const [profile, players] = await Promise.all([getPlayer(id), getPlayers()]);
   if (!profile) return pageMeta({ title: "Valorant player", description: "Valorant pro player stats and agents.", path: `/player/${id}`, noindex: true });
   return pageMeta({
     title: `${profile.name} Valorant stats, agents & rating`,
@@ -48,61 +43,25 @@ export async function generateMetadata({ params }) {
   });
 }
 
-const KEYS = ["rating", "acs", "kd", "kast", "adr", "kpr", "apr", "fkpr", "fdpr"];
-
-// Round-weighted averages across agents, for players with too few rounds for the 90-day table. An agent VLR has no
-// number for stays out of that number's average.
-function fromAgents(agents) {
-  const rounds = (list) => list.reduce((s, a) => s + a.rounds, 0);
-  const mean = (key) => {
-    const rated = agents.filter((a) => a[key] != null);
-    return rounds(rated) ? rated.reduce((s, a) => s + a[key] * a.rounds, 0) / rounds(rated) : null;
-  };
-  return { rounds: rounds(agents), clp: null, ...Object.fromEntries(KEYS.map((key) => [key, mean(key)])) };
-}
-
-// "UNITED STATES" → "United States"
-const inWords = (country) => country?.toLowerCase().replace(/(?<![\p{L}'’])(?!(?:and|of|the)\b)\p{L}/gu, (c) => c.toUpperCase());
-// "1st" → 1, up to third; "3rd–4th" and lower are no medal.
-const medal = (place) => (/^[123](st|nd|rd)$/.test(place) ? place[0] : undefined);
+const slim = ({ id, name, team, rating, kd, kas, adr, kpr, fkpr }) => ({ id, name, team, rating, kd, kas, adr, kpr, fkpr });
 
 export default async function PlayerPage({ params }) {
   const { id } = await params;
   if (!/^\d+$/.test(id)) notFound();
-  const [profile, listed, assets] = await Promise.all([
-    getPlayerProfile(id).catch(() => undefined),
-    getPlayers().catch(() => null),
-    getGameAssets().catch(() => noAssets),
-  ]);
-  if (profile === undefined) {
-    return (
-      <Page>
-        <Outage />
-      </Page>
-    );
-  }
+  const [profile, players, assets] = await Promise.all([getPlayer(id), getPlayers(), getGameAssets()]);
   if (!profile) notFound();
 
-  const players = listed ?? [];
-  const silent = !listed && "VLR isn't sending the player table right now, so there's nobody to compare with.";
-  const row = players.find((p) => p.id === id);
+  const row = players.find((p) => p.id === id); // with 100 rounds or more in 90 days
   const agents = profile.agents.map((a) => ({ ...a, pct: Math.round(a.use * 100) }));
   const role = row?.role ?? primaryRole(agents);
-  const stats = row ?? { ...fromAgents(profile.agents), rolePct: null };
-  const card = toCard({ ...stats, id, name: profile.name, team: profile.team?.name ?? "Free agent", agents, photo: profile.photo, role }, assets, {
-    [id]: { teamName: profile.team?.name, teamLogo: profile.team?.logo },
-  });
-  // Without a rating VLR has no numbers to compare; such players would only count as zeros.
-  const peers = players.filter((p) => p.role === role && p.rating != null);
-  const ranked = row?.rating != null && peers.length > 5;
+  const { name, team } = profile;
+  const stats = { ...(row ?? profile.total), id, name, team: team?.name ?? "Free agent", teamName: team?.name, teamLogo: team?.logo, agents, role };
+  const peers = players.filter((p) => p.role === role);
+  const ranked = row && peers.length > 5;
   const group = role === "Flex" ? "players" : `${role.toLowerCase()}s`;
   const profileOf = (p) => ({ values: radarProfile(p, peers), raw: RADAR.map(({ key }) => STAT_LABELS[key][1](p[key])) });
   const own = ranked && profileOf(row);
   const style = own && playstyle(RADAR, own.values, group);
-  const slim = ({ name, team, rating, acs, kd, kast, adr, fkpr }) => ({ name, team, rating, acs, kd, kast, adr, fkpr });
-  const country = inWords(profile.country);
-  const medals = Object.groupBy(profile.placements, (p) => medal(p.place) ?? "none");
-  const tally = ["1", "2", "3"].flatMap((n) => (medals[n] ? `${medals[n].length}× ${{ 1: "first", 2: "second", 3: "third" }[n]}` : []));
 
   return (
     <Page>
@@ -122,31 +81,21 @@ export default async function PlayerPage({ params }) {
             "@type": "Person",
             name: profile.name,
             description: summary(profile, row),
-            ...(profile.real && { alternateName: profile.real }),
-            ...(profile.photo && { image: profile.photo }),
-            ...(country && { nationality: country }),
             ...(profile.team && {
-              memberOf: { "@type": "SportsTeam", name: profile.team.name, ...(profile.team.id && { url: absolute(`/team/${profile.team.id}`) }) },
+              memberOf: { "@type": "SportsTeam", name: profile.team.name, url: absolute(`/team/${profile.team.id}`) },
             }),
-            ...(profile.socials.length && { sameAs: profile.socials.map((x) => x.href) }),
           },
         }}
       />
       <section className="card mhero">
         <div className="phero">
           <Tilt>
-            <PlayerCard p={card} eager />
+            <PlayerCard p={toCard(stats, assets)} eager />
           </Tilt>
           <div className="stack" style={{ gap: 18 }}>
-            <div>
-              <span className="eyebrow">
-                <Flag cc={profile.flag} /> {country}
-              </span>
-              <h1 className="phero-name" style={{ "--n": profile.name.length }}>
-                {profile.name}
-              </h1>
-              {profile.real && <p className="muted">{profile.real}</p>}
-            </div>
+            <h1 className="phero-name" style={{ "--n": profile.name.length }}>
+              {profile.name}
+            </h1>
             {style && (
               <p className="read">
                 <b style={{ "--c": ROLE_META[role].color }}>{style.name}</b> {style.text}
@@ -156,11 +105,6 @@ export default async function PlayerPage({ params }) {
               <RoleChip role={role} />
               {ranked && <TierBadge score={row.rolePct} />}
               <span className="chip">{stats.rounds ? `${Math.round(stats.rounds)} rounds · 90 days` : "No rounds in the last 90 days"}</span>
-              {profile.winnings && (
-                <span className="chip" style={{ "--c": "var(--yellow)" }}>
-                  <Trophy size={13} /> {profile.winnings} earned
-                </span>
-              )}
             </div>
             {profile.team && (
               <Link href={`/team/${profile.team.id}`} prefetch={false} className="row" style={{ width: "fit-content" }}>
@@ -172,15 +116,6 @@ export default async function PlayerPage({ params }) {
                   </span>
                 </span>
               </Link>
-            )}
-            {profile.socials.length > 0 && (
-              <div className="row wrapflex">
-                {profile.socials.map((s) => (
-                  <a key={s.href} href={s.href} target="_blank" rel="noopener noreferrer" className="chip">
-                    {s.label} <ArrowUpRight size={12} />
-                  </a>
-                ))}
-              </div>
             )}
           </div>
         </div>
@@ -199,14 +134,9 @@ export default async function PlayerPage({ params }) {
               </Link>
             )}
           </CardHead>
-          {stats.rating != null && peers.length > 5 ? (
+          {stats.rounds && peers.length > 5 ? (
             <>
-              <Peers
-                me={{ id, ...slim({ ...stats, name: profile.name, team: profile.team?.name }) }}
-                peers={peers.filter((p) => p.id !== id).map((p) => ({ id: p.id, ...slim(p) }))}
-                role={group}
-                color={ROLE_META[role].color}
-              />
+              <Peers me={slim(stats)} peers={peers.filter((p) => p.id !== id).map(slim)} role={group} color={ROLE_META[role].color} />
               {!row && (
                 <p className="small muted" style={{ marginTop: 8 }}>
                   That&apos;s from {Math.round(stats.rounds)} rounds, too few for a role score: read it loosely.
@@ -214,9 +144,7 @@ export default async function PlayerPage({ params }) {
               )}
             </>
           ) : (
-            <Empty>
-              {silent || (stats.rounds ? "VLR has no rating for this player's recent rounds." : "Fills in once this player is back in a match on VLR.")}
-            </Empty>
+            <Empty>{stats.rounds ? "Not enough players in this role to compare with yet." : "Fills in once this player is back in a match."}</Empty>
           )}
         </section>
 
@@ -224,7 +152,7 @@ export default async function PlayerPage({ params }) {
           <CardHead
             icon={<Radar size={18} />}
             title="Playstyle radar"
-            info={`Each axis is a percentile against every ${role.toLowerCase()} with 100+ rounds in 90 days. Survival is flipped first deaths: higher means dying first less often.`}
+            info={`Each axis is a percentile against every ${role.toLowerCase()} with 100+ rounds in 90 days. Survival is flipped deaths per round, and Presence is the share of rounds with a kill, an assist or a survival.`}
           />
           {ranked ? (
             <RadarChart
@@ -236,12 +164,7 @@ export default async function PlayerPage({ params }) {
                 .map((p) => ({ id: p.id, name: p.name, team: p.team, ...profileOf(p) }))}
             />
           ) : (
-            <Empty>
-              {silent ||
-                (row
-                  ? "Needs a rating from VLR, which this player's recent rounds don't have."
-                  : "Appears once this player has 100 rounds in the last 90 days.")}
-            </Empty>
+            <Empty>Appears once this player has 100 rounds in the last 90 days.</Empty>
           )}
         </section>
       </div>
@@ -260,7 +183,7 @@ export default async function PlayerPage({ params }) {
                 const art = assets.agents[a.agent];
                 return (
                   <div key={a.agent} className="agent-tile" style={{ "--c1": art?.colors[0], "--maps": a.maps }}>
-                    {art?.portrait && <Image className="portrait" src={art.portrait} alt="" fill sizes="220px" />}
+                    {art?.portrait && <Image className="portrait" src={ours(art.portrait)} alt="" fill sizes="220px" />}
                     <b className="display">{pct(a.use)}</b>
                     <h3>{art?.name ?? a.agent}</h3>
                     <span className="tiny muted">
@@ -269,8 +192,8 @@ export default async function PlayerPage({ params }) {
                     <span className="agent-stats">
                       {[
                         ["RTG", a.rating?.toFixed(2)],
-                        ["ACS", a.acs?.toFixed(0)],
-                        ["K:D", a.kd?.toFixed(2)],
+                        ["K:D", a.kd.toFixed(2)],
+                        ["ADR", a.adr.toFixed(0)],
                       ].map(([label, value]) => (
                         <span key={label}>
                           {label} <b>{value ?? "—"}</b>
@@ -342,44 +265,24 @@ export default async function PlayerPage({ params }) {
         </div>
 
         <section className="card reveal">
-          <CardHead icon={<Award size={18} />} color="var(--orange)" title="Trophy cabinet" />
-          {profile.placements.length ? (
-            <>
-              <p className="small muted">
-                {profile.placements.length === 1 ? "One result" : `${profile.placements.length} results`} on record, newest first.
-                {tally.length > 0 && ` ${tally.join(", ")}.`}
-              </p>
-              <div className="shelf">
-                {profile.placements.map((p, i) => (
-                  <Link
-                    key={i}
-                    href={`/event/${p.id}`}
-                    prefetch={false}
-                    className="place"
-                    data-place={medal(p.place)}
-                    title={`${p.place || "Placed"} · ${p.event}`}
-                  >
-                    {parseInt(p.place) || "–"}
-                  </Link>
-                ))}
-              </div>
-              {profile.placements.slice(0, 9).map((p) => (
-                <Link key={`${p.id}${p.stage}`} href={`/event/${p.id}`} prefetch={false} className="list-row">
-                  <span className="tier finish" data-place={medal(p.place)}>
-                    {p.place || "—"}
-                  </span>
-                  <span className="grow">
-                    <b className="ellipsis" style={{ display: "block" }}>
-                      {p.event}
-                    </b>
-                    <span className="tiny dim">{p.stage}</span>
-                  </span>
-                  {p.prize && <span className="small strong">{p.prize}</span>}
-                </Link>
-              ))}
-            </>
+          <CardHead icon={<Trophy size={18} />} color="var(--orange)" title="Tournaments" info="Matches won and lost at each one, in the last two years." />
+          {profile.events.length ? (
+            profile.events.slice(0, 14).map((e) => (
+              <Link key={e.id} href={`/event/${e.id}`} prefetch={false} className="list-row">
+                <Logo src={e.logo} size={26} />
+                <span className="grow">
+                  <b className="ellipsis" style={{ display: "block" }}>
+                    {e.name}
+                  </b>
+                  <span className="tiny dim">Last match {shortDate(e.last)}</span>
+                </span>
+                <b className="display">
+                  {e.won}–{e.lost}
+                </b>
+              </Link>
+            ))
           ) : (
-            <Empty>No placements on record yet.</Empty>
+            <Empty>No matches on record yet.</Empty>
           )}
         </section>
       </div>

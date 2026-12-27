@@ -1,16 +1,17 @@
 "use client";
-// Play the veto yourself: press a map to ban or pick it and the series odds answer straight away. The steps
+// Play the veto yourself: press a map to ban or pick it and the win chance answers straight away. The steps
 // nobody has played yet are the model's guess (lib/veto.js), so the number always covers a whole series.
 import { useEffect, useRef, useState } from "react";
 import { RotateCcw, Undo2, WandSparkles } from "lucide-react";
-import { seriesOdds, sigmoid, vetoWorth } from "@/lib/model";
+import { seriesChance, sigmoid, vetoWorth } from "@/lib/model";
+import { wholes } from "@/lib/sim";
 import { finishVeto } from "@/lib/veto";
 import { MapArt, pct } from "./ui";
 import { reducedMotion } from "./widgets";
 
 const sideColor = (team) => (team === 1 ? "var(--t1)" : team === 2 ? "var(--t2)" : "var(--yellow)");
 
-// Series odds for a full veto: picks in order, then the decider. A pool too small to fill the series plays the
+// Series chances for a full veto: picks in order, then the decider. A pool too small to fill the series plays the
 // rest at the base rate.
 function outcome(steps, edgeOf, base, bo) {
   const qs = steps
@@ -18,7 +19,7 @@ function outcome(steps, edgeOf, base, bo) {
     .slice(0, bo)
     .map((s) => sigmoid(base + edgeOf(s.map)));
   while (qs.length < bo) qs.push(sigmoid(base));
-  return seriesOdds(qs, bo);
+  return seriesChance(qs, bo);
 }
 
 // known: the teams' real veto was announced, so modelSteps is that one instead of the model's prediction.
@@ -48,13 +49,16 @@ export default function VetoLab({ t1, t2, bo, base, pool, modelSteps, known, art
     return { full, ...outcome(full, edgeOf, base, bo) };
   };
   const i = steps.length;
-  const history = Array.from({ length: i + 1 }, (_, n) => after(n).win); // the odds after each step so far
+  const history = Array.from({ length: i + 1 }, (_, n) => after(n).win); // the chance after each step so far
   const { full, win, scores } = after(i);
   const model = outcome(modelSteps, edgeOf, base, bo).win;
   const done = i === script.length;
   const turn = script[i];
   const played = full.filter((s, k) => s.action !== "ban" && (k < i || done)).map((s) => s.map);
-  const most = Math.max(...Object.values(scores));
+  const lines = Object.entries(scores)
+    .map(([score, prob]) => ({ maps: score.split("-").map(Number), prob }))
+    .sort((a, b) => b.maps[0] - b.maps[1] - (a.maps[0] - a.maps[1]));
+  const hundred = wholes(lines.map((l) => l.prob));
 
   const tag = (side) => (side === 1 ? t1.tag : t2.tag);
   const name = (side) => (side === 1 ? t1.name : t2.name);
@@ -98,11 +102,11 @@ export default function VetoLab({ t1, t2, bo, base, pool, modelSteps, known, art
         {said}
       </p>
       <div className="lab-board">
-        <div className="lab-turn" style={{ "--c": sideColor(done ? 0 : turn.team) }}>
+        <div className="lab-turn" data-done={done ? "" : undefined} style={{ "--c": sideColor(done ? 0 : turn.team) }}>
           <span>{done ? "Veto done, they play" : `Step ${i + 1} of ${script.length}`}</span>
           <b>{done ? played.join(", ") : `${name(turn.team)} ${turn.action}s a map`}</b>
         </div>
-        <div className="floor lab-odds" style={{ "--p": win * 100, "--m": model * 100 }}>
+        <div className="floor lab-chance" style={{ "--p": win * 100, "--m": model * 100 }}>
           {[1, 2].map((s) => (
             <div key={s}>
               <span className={`t${s} strong ellipsis`}>{name(s)}</span>
@@ -202,16 +206,13 @@ export default function VetoLab({ t1, t2, bo, base, pool, modelSteps, known, art
         <h4>
           Scorelines <span className="muted">One dot is one series in a hundred</span>
         </h4>
-        {Object.entries(scores)
-          .map(([score, prob]) => ({ maps: score.split("-").map(Number), prob }))
-          .sort((a, b) => b.maps[0] - b.maps[1] - (a.maps[0] - a.maps[1]))
-          .map(({ maps: [x, y], prob }) => (
-            <div key={`${x}${y}`} data-side={x > y ? 1 : 2} style={{ "--n": Math.round(prob * 100), "--most": Math.round(most * 100) }}>
-              <b className={x > y ? "t1" : "t2"}>{x > y ? `${t1.tag} ${x}–${y}` : `${t2.tag} ${y}–${x}`}</b>
-              <i />
-              <b>{pct(prob)}</b>
-            </div>
-          ))}
+        {lines.map(({ maps: [x, y] }, k) => (
+          <div key={`${x}${y}`} data-side={x > y ? 1 : 2} style={{ "--n": hundred[k], "--most": Math.max(...hundred) }}>
+            <b className={x > y ? "t1" : "t2"}>{x > y ? `${t1.tag} ${x}–${y}` : `${t2.tag} ${y}–${x}`}</b>
+            <i />
+            <b>{hundred[k]}%</b>
+          </div>
+        ))}
       </div>
     </div>
   );

@@ -5,7 +5,6 @@ import { C, Dots, Frame, Plate, display, fit, ogOptions, ogSize, picture } from 
 export const alt = "Team roster and rating";
 export const size = ogSize;
 export const contentType = "image/png";
-export const revalidate = 3600;
 
 // Every rated match, oldest first, as a dot at the rating it led to: won or lost. Small dots fill the space below.
 const [WIDE, HIGH] = [1088, 156];
@@ -24,7 +23,7 @@ function Ratings({ history }) {
 
 export default async function Image({ params }) {
   const { id } = await params;
-  const team = await getTeam(id).catch(() => null);
+  const team = await getTeam(id);
   const logo = await picture(team?.logo);
   const name = team?.name ?? "Team";
   const history = team?.history ?? [];
@@ -33,10 +32,9 @@ export default async function Image({ params }) {
       <div style={{ display: "flex", flex: 1, alignItems: "center", gap: 48 }}>
         <Plate src={logo} name={name} size={216} />
         <div style={{ display: "flex", flex: 1, flexDirection: "column" }}>
-          <div style={{ display: "flex", fontSize: fit(name, 820, 108, 2), ...display }}>{name}</div>
+          <div style={{ display: "flex", fontSize: Math.max(fit(name, 820, 108), fit(name, 820, 74, 2)), ...display }}>{name}</div>
           {team && (
             <div style={{ display: "flex", fontSize: 38, color: C.cyan, marginTop: 8 }}>
-              {/* VLR leaves a team it doesn't rank without a rank and a region, and sometimes without a rating. */}
               {[team.rank ? `#${team.rank} ${team.region}` : "Unranked", team.rating && `${team.rating} Elo`].filter(Boolean).join(" · ")}
             </div>
           )}

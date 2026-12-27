@@ -1,5 +1,5 @@
 "use client";
-// "Play it 100 times": one dot per series. At rest they show the model's odds, say 54 teal and 46 rose. Each
+// "Play it 100 times": one dot per series. At rest they show the model's chance, say 54 teal and 46 rose. Each
 // run draws 100 scorelines from the model's own probabilities and drops the dots into them, so a 54% favourite
 // visibly loses a lot, and the average of your runs creeps back to 54. That's what the percentage means.
 import { useEffect, useRef, useState } from "react";
@@ -8,7 +8,7 @@ import { dropDots } from "@/lib/sim";
 import { pct } from "./ui";
 import { reducedMotion } from "./widgets";
 
-// The odds as a 10 × 10 block, team 1's dots first.
+// The chance as a 10 × 10 block, team 1's dots first.
 const atRest = (ahead) => Array.from({ length: 100 }, (_, i) => ({ x: 15 + (i % 10) * 7, y: 65 - Math.floor(i / 10) * 7, k: 1, side: i < ahead ? 1 : 2 }));
 
 // scores: [{ score: "2-1", prob }] with team 1's maps first; t1, t2: { tag }

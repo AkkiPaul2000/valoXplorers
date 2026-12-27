@@ -1,7 +1,5 @@
 /* Data marks. Bars that show a chance are rows of dots; bars that compare lengths stay solid. */
-
 /* ---------- Win probability: a row of dots, team 1's from the left and team 2's from the right ---------- */
-
 .prob {
   display: grid;
   gap: 6px;
@@ -40,8 +38,7 @@
   background: light-dark(#d3daee, #2c3158);
 }
 
-/* ---------- A hundred dots: the odds at rest, a simulated run once you press play (components/Sim.js) ---------- */
-
+/* ---------- A hundred dots: the win chance at rest, a simulated run once you press play (components/Sim.js) ---------- */
 .sim {
   display: grid;
   justify-items: center;
@@ -125,7 +122,6 @@
 }
 
 /* ---------- Recent series: W and L ---------- */
-
 .form {
   display: flex;
   flex-wrap: wrap;
@@ -163,7 +159,6 @@
 }
 
 /* ---------- Charts ---------- */
-
 /* What a dot or line stands for, on the spot (components/DotMap.js, Proof.js). */
 .chart-tip {
   position: absolute;
@@ -503,359 +498,20 @@
   background: var(--c);
 }
 
-/* ---------- The model page: a hundred calls, right ones lit (components/Proof.js) ---------- */
+/* ---------- The model page ---------- */
 
-.trials,
-.trials-row {
+/* What a rating gap or a lead is worth: a label and its bar. */
+.worth {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 26px;
+  gap: 12px;
+  margin-top: 14px;
 }
 
-.trials-row {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
-}
-
-.trial {
+.worth > div {
   display: grid;
-  grid-template-columns: minmax(112px, 1.05fr) minmax(0, 1fr);
-  gap: 20px;
-}
-
-.trial-dots {
-  position: relative;
-  aspect-ratio: 1;
-  container-type: inline-size;
-}
-
-.trial-dots i {
-  --lit: var(--accent);
-  position: absolute;
-  left: 0;
-  bottom: 0;
-  width: 8.2cqw;
-  height: 8.2cqw;
-  border-radius: 50%;
-  background: var(--surface-2);
-  box-shadow: inset 0 0 0 1px var(--line-2);
-  translate: calc(var(--x) * 10.2cqw) calc(var(--y) * -10.2cqw);
-  transition:
-    translate 0.8s var(--spring) calc(var(--n) * 3ms),
-    background-color 0.25s calc(var(--n) * 6ms),
-    box-shadow 0.25s calc(var(--n) * 6ms);
-  animation: pop 0.4s var(--spring) calc(var(--n) * 7ms) backwards;
-}
-
-.trial-dots i[data-on] {
-  background: var(--lit);
-  box-shadow: inset 0 0 0 max(1px, 0.8cqw) light-dark(oklch(from var(--lit) 0.6 c h), var(--lit));
-}
-
-.trial[data-coin] i {
-  --lit: var(--dim);
-}
-
-.trial h3 {
-  margin-bottom: 6px;
-}
-
-.trial-n .display {
-  display: block;
-  font-size: clamp(3.2rem, 5.4vw, 4.4rem);
-  font-weight: 850;
-  font-stretch: 128%;
-  letter-spacing: -0.05em;
-  line-height: 0.95;
-  color: light-dark(oklch(from var(--accent) 0.6 c h), var(--accent));
-}
-
-.trial[data-coin] .display {
-  color: var(--muted);
-}
-
-.trial-n > * {
-  transition: opacity 0.2s;
-}
-
-.trial-n[data-wait] > * {
-  opacity: 0;
-}
-
-.trial .tiny {
-  margin-top: 8px;
-}
-
-.trials-foot {
-  gap: 12px 16px;
-}
-
-.trials-foot p {
-  flex: 1 1 300px;
-}
-
-/* The headline fits on two lines when it may use a little more of the row. */
-.section-head:has(+ .trials) > div:first-child {
-  max-width: 900px;
-}
-
-.scores {
-  margin: 18px 0 10px;
-}
-
-.scores .stat-tile {
-  grid-template-rows: auto 1fr;
-  gap: 9px;
-}
-
-.metrics td:first-child {
-  white-space: normal;
-}
-
-.metrics small {
-  display: block;
-  font-size: 13px;
-}
-
-/* What it said (across) against what happened (up). */
-.proof {
-  gap: 16px;
-}
-
-#calibration .card-head {
-  flex-wrap: wrap;
-}
-
-#calibration h3 {
-  flex-basis: 210px; /* on a phone the switch goes under the title */
-}
-
-.reliab {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 24px;
-}
-
-.reliab > .table-wrap {
-  width: 100%;
-}
-
-.reliab > .stack {
-  flex: 1 1 210px;
-  align-content: center;
-}
-
-.reliab-plot {
-  flex: 1 1 380px;
-  display: grid;
-  gap: 32px;
-  max-width: 470px;
-  text-align: center;
-}
-
-.reliab-plane {
-  position: relative;
-  margin-left: 40px;
-  aspect-ratio: 1;
-  container-type: inline-size;
-}
-
-.reliab-plane > * {
-  position: absolute;
-}
-
-.reliab-plane svg {
-  inset: 0;
-  width: 100%;
-  height: 100%;
-}
-
-.reliab-plane path {
-  fill: none;
-  stroke: var(--muted);
-  stroke-width: 1.5px;
-  stroke-dasharray: 5 5;
-  vector-effect: non-scaling-stroke;
-}
-
-.reliab-plane :is(.gx, .gy) {
-  font-style: normal;
-  font-size: 12px;
-  line-height: 1;
-  color: var(--dim);
-}
-
-.reliab-plane .gx {
-  top: 0;
-  bottom: -20px;
-  display: grid;
-  align-items: end;
-  justify-content: center;
-  width: 0;
-}
-
-.reliab-plane .gy {
-  left: -40px;
-  right: 0;
-  text-align: left;
-  translate: 0 50%;
-}
-
-.reliab-plane .gx::before,
-.reliab-plane .gy::before {
-  content: "";
-  position: absolute;
-  inset: 0 auto 20px 0;
-  border-left: 1px solid var(--line);
-}
-
-.reliab-plane .gy::before {
-  inset: 50% 0 auto 40px;
-  border-left: 0;
-  border-top: 1px solid var(--line);
-}
-
-.reliab-plane .perfect {
-  right: 5%;
-  top: 5%;
-  padding-bottom: 8px;
-  rotate: -45deg;
-  transform-origin: center;
-  font-size: 12.5px;
-  font-weight: 700;
-  color: var(--muted);
-}
-
-.reliab-plane small {
-  left: 10px;
-  top: 10px;
-  max-width: 74px;
-  font-size: 12px;
-  line-height: 1.35;
-  text-align: left;
-  color: var(--dim);
-}
-
-.reliab-plane small + small {
-  inset: auto 10px 10px auto;
-  text-align: right;
-}
-
-.luck {
-  width: 12px;
-  margin-left: -6px;
-  border-radius: 6px;
-  background: color-mix(in oklab, light-dark(oklch(from var(--accent) 0.6 c h), var(--accent)) 34%, transparent);
-}
-
-/* A finger's worth of button around the dot, however small that is. */
-.bucket {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  border: 0;
-  border-radius: 50%;
-  background: none;
-  translate: -50% 50%;
-  cursor: pointer;
-}
-
-.bucket::before {
-  content: "";
-  width: max(10px, var(--d) * 1cqw);
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background: var(--accent);
-  box-shadow:
-    inset 0 0 0 2px light-dark(oklch(from var(--accent) 0.6 c h), var(--accent)),
-    0 0 0 2px var(--solid);
-  transition: scale 0.3s var(--spring);
-}
-
-.bucket[data-few]::before {
-  background: var(--solid);
-}
-
-.bucket[data-on]::before {
-  scale: 1.2;
-}
-
-.reliab .chart-tip {
-  z-index: 6;
-  width: 168px;
-  text-align: left;
-  line-height: 1.4;
-  translate: -50% 0;
-}
-
-.reliab .chart-tip .display {
-  font-size: 1.2rem;
-}
-
-.reliab-say {
-  font-size: 15px;
-}
-
-/* One scale for every rating gap, the coin's half marked through all of them. */
-.gaps {
-  display: grid;
-  gap: 22px;
-  margin-top: 20px;
-}
-
-.gaps > span {
-  justify-self: start;
-  margin: -16px 0 0 var(--coin);
-  translate: -50% 0;
-}
-
-.gap {
-  position: relative;
-  height: 14px;
-  margin-top: 7px;
-}
-
-.gap::before {
-  content: "";
-  position: absolute;
-  inset: 6px 0;
-  border-radius: 1px;
-  background: var(--line);
-}
-
-.gap::after {
-  content: "";
-  position: absolute;
-  top: -5px;
-  bottom: -5px;
-  left: var(--coin);
-  border-left: 2px dotted var(--muted);
-}
-
-.gap i {
-  position: absolute;
-  top: 1px;
-  bottom: 1px;
-  border-radius: 6px;
-  background: color-mix(in oklab, light-dark(oklch(from var(--accent) 0.6 c h), var(--accent)) 34%, transparent);
-}
-
-.gap b {
-  position: absolute;
-  z-index: 1;
-  top: -1px;
-  width: 16px;
-  height: 16px;
-  margin-left: -8px;
-  border-radius: 50%;
-  background: var(--accent);
-  box-shadow:
-    inset 0 0 0 2px light-dark(oklch(from var(--accent) 0.6 c h), var(--accent)),
-    0 0 0 2px var(--solid);
-}
-
-.gap[data-coin] b {
-  background: var(--solid);
+  grid-template-columns: 150px minmax(0, 1fr);
+  align-items: center;
+  gap: 14px;
 }
 
 /* What the model does, in order. */
@@ -911,102 +567,15 @@
   font-weight: 750;
 }
 
-/* On a phone the three hundreds stay side by side, so a new draw can be compared without scrolling; what they stand for
-   goes underneath. */
 @media (max-width: 720px) {
-  .trials-row {
-    grid-template-columns: repeat(auto-fit, minmax(80px, 1fr));
-    gap: 10px 14px;
-  }
-
-  .trial,
-  .trial > div:not(.trial-dots) {
-    display: contents;
-  }
-
-  .trial-dots {
-    grid-row: 1;
-  }
-
-  .trial h3 {
-    grid-row: 2;
-    margin: 0;
-    font-size: 14px;
-    font-stretch: 88%;
-  }
-
-  .trial-n {
-    grid-row: 3;
-    line-height: 1.3;
-  }
-
-  .trial-n .display {
-    margin-bottom: 6px;
-    font-size: 2.5rem;
-  }
-
-  .trial .tiny {
-    grid-column: 1 / -1;
-    margin: 0;
-  }
-
-  .trial .tiny::before {
-    content: attr(data-name) ": ";
-    font-weight: 700;
-  }
-
-  .metrics :is(th, td) {
-    padding-inline: 0 8px;
-  }
-
-  .metrics :is(th, td):last-child {
-    padding-right: 0;
-  }
-
   .pipeline li {
     grid-template-columns: minmax(0, 1fr);
     padding-left: 50px;
   }
 }
 
-/* ---------- News ---------- */
-
-.newsroom h2 {
-  margin-bottom: 8px;
-}
-
-/* One dot per story the team is in. */
-.mentions {
-  width: calc(var(--n) * 10px);
-  height: 10px;
-  color: var(--accent);
-  background: radial-gradient(circle closest-side, currentColor 76%, transparent 86%) 0 0 / 10px 10px;
-}
-
-[aria-pressed="true"] > .mentions {
-  color: inherit;
-}
-
-/* The front page: the lead story takes the whole width, the rest come in rows of three. */
-.front {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px;
-}
-
-.front > [data-lead] {
-  grid-column: 1 / -1;
-  grid-template: none / minmax(0, 1.35fr) minmax(0, 1fr);
-}
-
-.ncard {
-  display: grid;
-  grid-template-rows: auto 1fr;
-  overflow: hidden;
-  padding: 0;
-}
-
-/* A poster in the story's hue; the picture, if there is one, covers it. */
+/* ---------- Loading, error, not found ---------- */
+/* A poster in the section's hue. */
 .cover {
   position: relative;
   isolation: isolate;
@@ -1041,162 +610,6 @@
   font-weight: 850;
   fill: var(--on);
 }
-
-.cover img {
-  object-fit: cover;
-  transition:
-    scale 0.8s var(--ease),
-    opacity 0.3s;
-}
-
-.cover img[data-loading] {
-  opacity: 0;
-}
-
-.glow:hover .cover img {
-  scale: 1.05;
-}
-
-.ncard-body {
-  display: flex;
-  flex-direction: column;
-  gap: 9px;
-  padding: 16px 18px;
-}
-
-[data-lead] .ncard-body {
-  justify-content: center;
-  gap: 14px;
-  padding: 24px 30px;
-}
-
-[data-lead] h2 {
-  font-size: clamp(1.5rem, 2.9vw, 2.3rem);
-}
-
-.ncard-body .chip {
-  margin-right: 6px;
-}
-
-/* A scoreline inside a headline. */
-.score {
-  padding: 0 0.28em 0.04em;
-  border-radius: 0.36em;
-  font-family: var(--display);
-  font-weight: 800;
-  white-space: nowrap;
-  color: var(--accent-ink);
-  background: color-mix(in srgb, var(--accent) 16%, transparent);
-}
-
-.ncard .stretch:focus-visible {
-  outline: none;
-}
-
-.ncard:has(.stretch:focus-visible) {
-  outline: 3px solid var(--accent-ink);
-  outline-offset: 3px;
-}
-
-.ncard-foot {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 12px;
-  font-weight: 700;
-}
-
-.ncard:not([data-lead]) .ncard-foot {
-  margin-top: auto;
-}
-
-.ncard-foot a {
-  margin: 0 -6px;
-  padding: 4px 6px;
-  color: var(--muted);
-}
-
-.ncard-foot > span {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  margin-left: auto;
-  padding: 4px 0;
-}
-
-.more-news {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
-  gap: 0 44px;
-}
-
-.more-news .grow > * {
-  display: block;
-}
-
-.more-news .eyebrow {
-  margin-right: 6px;
-  font-size: 13px;
-}
-
-@media (max-width: 960px) {
-  .front {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .front > [data-lead] {
-    grid-template: auto / minmax(0, 1fr);
-  }
-
-  [data-lead] .ncard-body {
-    padding: 18px;
-  }
-}
-
-@media (max-width: 720px) {
-  /* One line of buttons you can swipe. */
-  .newsroom .seg {
-    flex-wrap: nowrap;
-    margin: 0 -16px;
-    padding-inline: 16px;
-    max-width: none;
-    border-radius: 0;
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-
-  .newsroom .seg button {
-    flex: none;
-  }
-
-  .front {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 12px;
-  }
-
-  /* After the lead, small pictures beside the words. */
-  .ncard:not([data-lead]) {
-    grid-template: none / 112px minmax(0, 1fr);
-  }
-
-  .ncard:not([data-lead]) .cover {
-    aspect-ratio: auto;
-  }
-
-  .ncard:not([data-lead]) .ncard-body {
-    gap: 6px;
-    padding: 12px 14px;
-  }
-
-  .ncard:not([data-lead]) h3 {
-    font-size: 1rem;
-  }
-
-  .ncard:not([data-lead]) .ncard-foot > span {
-    display: none;
-  }
-}
-
-/* ---------- Loading, error, not found ---------- */
 
 .loading {
   animation: vtFade 0.3s 0.12s backwards; /* a quick page never shows it */

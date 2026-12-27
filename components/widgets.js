@@ -1,14 +1,12 @@
 "use client";
 // Small interactive pieces. Each renders something sensible on the server and enhances after hydration.
-import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, useTransition } from "react";
+import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { flushSync } from "react-dom";
 import NextLink from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Ellipsis, Moon, Sun } from "lucide-react";
-import { formatOdds } from "@/lib/betting";
 import { ticks } from "@/lib/dots";
-import { poster } from "@/lib/news";
-import { THEME_BAR, THEME_KEY } from "@/lib/site";
+import { COPY, DUE, LIVE_NOW, THEME_BAR, THEME_KEY, span } from "@/lib/site";
 import { STAT_LABELS, longDate, shortDate } from "./ui";
 
 export const reducedMotion = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -16,9 +14,9 @@ export const reducedMotion = () => typeof window !== "undefined" && window.match
 // ---------- Navigation ----------
 
 // next/link that prefetches a page when the visitor reaches for its link (hover, focus, touch) rather than as soon as
-// the link is in view, and never with prefetch={false}. For a prefetch our server builds the whole page and asks VLR for
-// its data, lists show dozens of links at once, and Next prefetches all of them again after each refresh.
-export function Link({ prefetch, onMouseEnter, onMouseLeave, onFocus, onBlur, onTouchStart, ...props }) {
+// the link is in view, and never with prefetch={false}. For a prefetch our server builds the whole page, lists show
+// dozens of links at once, and Next prefetches all of them again after each refresh.
+function AppLink({ prefetch, onMouseEnter, onMouseLeave, onFocus, onBlur, onTouchStart, ...props }) {
   const [active, setActive] = useState(false);
   const set = (value, handler) => (event) => {
     setActive(value);
@@ -35,6 +33,21 @@ export function Link({ prefetch, onMouseEnter, onMouseLeave, onFocus, onBlur, on
       onTouchStart={set(true, onTouchStart)}
     />
   );
+}
+
+// Next's router can't read the files of the copy on GitHub Pages, so there a link loads the whole page.
+const CopyLink = ({ prefetch, href, ...props }) => <a {...props} href={href.startsWith("/") ? COPY + href : href} />;
+
+export const Link = COPY ? CopyLink : AppLink;
+
+// What that copy says instead of a page it doesn't have. It also takes off a slash at the end, which Next's server does by
+// itself, but only once: GitHub Pages puts it back when there's a folder of that name.
+export function NotInCopy() {
+  useEffect(() => {
+    const path = location.pathname;
+    if (path.endsWith("/") && document.referrer !== location.href) location.replace(path.slice(0, -1));
+  }, []);
+  return <p className="muted">This copy of the site has what&apos;s coming up and what was played lately, and nothing at this address.</p>;
 }
 
 // Detail pages light up the section they belong to.
@@ -118,58 +131,6 @@ export function ThemeSwitch() {
   );
 }
 
-// ---------- Odds format ----------
-
-// The reader's odds format, kept in this browser and shared by every price on the page.
-const ODDS_KEY = "valoxplorers-odds-format";
-const subscribeOdds = (notify) => {
-  window.addEventListener("odds-format", notify);
-  window.addEventListener("storage", notify);
-  return () => {
-    window.removeEventListener("odds-format", notify);
-    window.removeEventListener("storage", notify);
-  };
-};
-const readOdds = () => {
-  try {
-    return localStorage.getItem(ODDS_KEY) ?? "decimal";
-  } catch {
-    return "decimal";
-  }
-};
-export const useOddsFormat = () => useSyncExternalStore(subscribeOdds, readOdds, () => "decimal");
-
-export function Odds({ value }) {
-  return formatOdds(value, useOddsFormat());
-}
-
-export function OddsFormat() {
-  const format = useOddsFormat();
-  const choose = (value) => {
-    try {
-      localStorage.setItem(ODDS_KEY, value);
-    } catch {}
-    window.dispatchEvent(new Event("odds-format"));
-  };
-  return (
-    <div className="odds-format">
-      <span className="small muted">Show odds as</span>
-      <div className="seg" role="group" aria-label="Odds format" style={{ "--seg-c": "var(--yellow)" }}>
-        {[
-          ["decimal", "1.81"],
-          ["american", "−123"],
-          ["fractional", "13/16"],
-          ["implied", "55%"],
-        ].map(([value, sample]) => (
-          <button key={value} type="button" aria-pressed={format === value} onClick={() => choose(value)}>
-            <span>{value}</span> <small>{sample}</small>
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-}
-
 // ---------- Time ----------
 
 const formatTime = (ts, timeZone, short) =>
@@ -192,8 +153,46 @@ export function LocalTime({ ts, short }) {
   );
 }
 
+// The reader's clock, to the minute; null until the page is ready.
+const noClock = () => null;
+const everyMinute = (tell) => {
+  const id = setInterval(tell, 60000);
+  return () => clearInterval(id);
+};
+const minute = () => Math.floor(Date.now() / 60000) * 60000;
+export const useClock = () => useSyncExternalStore(everyMinute, minute, noClock);
+
+// When a match starts: "in 9h 47m". from: the server's clock, which the first text goes by.
+export function startsIn(ts, now) {
+  const left = span(ts - now);
+  return left ? `in ${left}` : DUE;
+}
+export const StartsIn = ({ ts, from }) => startsIn(ts, useClock() ?? from);
+
+// Matches under the days they're played on: the reader's, and until the page is ready UTC's. from: the server's clock, if it
+// made the page just now. items: { id, time, event: its slug, row }
+const DAY = 86400000;
+export function Days({ items, from }) {
+  const clock = useClock();
+  const now = clock ?? from;
+  const day = (t) => new Date(t).toLocaleDateString("en-US", { weekday: "short", month: "long", day: "numeric", timeZone: clock ? undefined : "UTC" });
+  const near = now ? { [day(now - DAY)]: "Yesterday", [day(now)]: "Today", [day(now + DAY)]: "Tomorrow" } : {};
+  const days = {};
+  for (const m of items) (days[day(m.time)] ??= []).push(m);
+  return Object.entries(days).map(([name, list]) => (
+    <section key={name} className="day" data-e={[...new Set(list.map((m) => m.event))].join(" ")}>
+      <h2 className="day-label">
+        {near[name] ?? name} {near[name] && <small>{name}</small>}
+      </h2>
+      {list.map((m) => (
+        <Fragment key={m.id}>{m.row}</Fragment>
+      ))}
+    </section>
+  ));
+}
+
 const UNITS = [
-  [86400000, "days"],
+  [DAY, "days"],
   [3600000, "hrs"],
   [60000, "min"],
   [1000, "sec"],
@@ -209,7 +208,7 @@ export function Countdown({ ts }) {
   if (now != null && ts <= now) {
     return (
       <span className="chip" style={{ "--c": "var(--red)" }}>
-        <span className="live-dot" /> Starting now
+        <span className="live-dot" /> {COPY ? LIVE_NOW : "Starting now"}
       </span>
     );
   }
@@ -233,34 +232,27 @@ export function Countdown({ ts }) {
 
 // ---------- Live data ----------
 
-// Re-reads the page from our own server once the copy on screen (rendered at `at`) is `every` seconds old,
-// while the tab is visible and online. A HEAD request goes first: it has the server rebuild a page that's past
-// its cache window, STALE means that copy isn't ready yet, and when it fails the reader keeps the page they
-// have (a refresh that fails makes Next load the whole page again, which in an outage is an error page).
-export function AutoRefresh({ at, every }) {
+// Keeps an open page current: a minute after the matches were (at), then every minute, while the tab is visible and online, it
+// comes from our server again. A HEAD request goes first, because a refresh that fails makes Next load the whole page anew, and
+// with the server down that's an error page. The copy is a file: there the page is loaded again once GitHub has the next one.
+export function AutoRefresh({ at }) {
   const router = useRouter();
   const [age, setAge] = useState(null);
-  const [busy, start] = useTransition();
   const next = useRef(0);
-  const got = useRef({});
   useEffect(() => {
     let gone = false;
-    const born = Math.min(at, Date.now()); // the reader's clock can be behind ours
+    const born = Math.min(at ?? Infinity, Date.now()); // the reader's clock can be behind ours
     const tick = async () => {
       if (document.hidden) return;
       const now = Date.now();
       setAge(now - born);
-      if (busy || !navigator.onLine || now < next.current || now - born < every * 1000) return;
-      next.current = now + 10000;
-      const res = await fetch(location.href, { method: "HEAD", cache: "no-store", signal: AbortSignal.timeout(9000) }).catch(() => null);
-      if (gone || !res?.ok || /STALE/.test(res.headers.get("x-nextjs-cache") ?? res.headers.get("x-vercel-cache"))) return;
-      // Refresh twice for each copy the server has, told apart by ETag: Chrome may answer the first time from its own
-      // cache and fetch the new copy behind it. After the second that copy is on screen, so wait for the next one.
-      const tag = res.headers.get("etag");
-      const n = got.current.tag === tag ? got.current.n + 1 : 1;
-      if (tag && n > 2) return;
-      got.current = { tag, n };
-      start(() => router.refresh());
+      if (!navigator.onLine || now < next.current || now - born < 60000) return;
+      if (COPY && now - performance.timeOrigin < 600000) return; // just opened: GitHub lets browsers keep a page for 10 minutes
+      next.current = now + (COPY ? 600000 : 60000);
+      const res = await fetch(COPY ? location.href : "/icon.svg", { method: "HEAD", cache: "no-store", signal: AbortSignal.timeout(9000) }).catch(() => null);
+      if (gone || !res?.ok) return;
+      if (!COPY) router.refresh();
+      else if (Date.parse(res.headers.get("last-modified")) > Date.parse(document.lastModified)) location.reload();
     };
     tick();
     const id = setInterval(tick, 1000);
@@ -268,39 +260,13 @@ export function AutoRefresh({ at, every }) {
       gone = true;
       clearInterval(id);
     };
-  }, [at, every, busy, router]);
+  }, [at, router]);
   const [ms, unit] = UNITS.find(([size]) => age >= size) ?? UNITS.at(-1);
-  // Hidden until the browser knows the age, but there from the start so nothing moves when it appears.
+  // Hidden until there is an age and the browser knows it, but there from the start so nothing moves when it appears.
   return (
-    <span className="tiny dim" style={{ visibility: age == null ? "hidden" : undefined }}>
+    <span className={COPY ? "tiny muted" : "tiny dim"} style={{ visibility: !at || age == null ? "hidden" : undefined }}>
       Updated {Math.floor(age / ms)}
-      {unit[0]} ago
-    </span>
-  );
-}
-
-// How far team a's chance `p` moved since this browser last showed match `id`, and whether that changed the
-// pick. The last 200 matches seen are kept as [id, p] pairs, newest last.
-const SEEN_KEY = "valoxplorers-seen";
-
-export function Moved({ id, p, a, b }) {
-  const [from, setFrom] = useState(null);
-  useEffect(() => {
-    try {
-      const seen = new Map(JSON.parse(localStorage.getItem(SEEN_KEY)));
-      const last = seen.get(id) ?? p;
-      setFrom((first) => first ?? last); // fixed for this visit, however often the page refreshes
-      seen.delete(id);
-      localStorage.setItem(SEEN_KEY, JSON.stringify([...seen, [id, p]].slice(-200)));
-    } catch {}
-  }, [id, p]);
-  if (from == null) return null;
-  const pts = Math.abs(p - from) * 100;
-  const flipped = p >= 0.5 !== from >= 0.5;
-  if (pts < 0.5 && !flipped) return null;
-  return (
-    <span className="chip" style={{ "--c": p > from ? "var(--t1)" : "var(--t2)" }}>
-      {flipped ? "Pick switched to" : `▲ ${pts.toFixed(1)} pts to`} {p > from ? a : b} since you last looked
+      {unit[0]} ago{COPY && ", renewed every few hours"}
     </span>
   );
 }
@@ -349,11 +315,15 @@ export function burst(e, ...colors) {
   const box = e.currentTarget.getBoundingClientRect();
   const x = e.clientX || box.left + box.width / 2; // a key press has no position
   const y = e.clientY || box.top + box.height / 2;
+  const layer = document.createElement("div");
+  layer.className = "sparks";
+  document.body.append(layer);
+  setTimeout(() => layer.remove(), 1300);
   for (let i = 0; i < 26; i += 1) {
     const dot = document.createElement("i");
     dot.className = "spark";
     dot.style.cssText = `left:${x}px;top:${y}px;background:${colors[i % colors.length]}`;
-    document.body.append(dot);
+    layer.append(dot);
     const angle = Math.random() * 2 * Math.PI;
     const far = 40 + Math.random() * 110;
     const at = (reach, drop, scale) => ({
@@ -362,7 +332,7 @@ export function burst(e, ...colors) {
     dot.animate([at(0, 0, 1), { ...at(1, -40, 0.5 + Math.random()), easing: "ease-in" }, at(1.25, 150, 0)], {
       duration: 800 + Math.random() * 500,
       easing: "cubic-bezier(0.1, 0.8, 0.3, 1)",
-    }).onfinish = () => dot.remove();
+    });
   }
 }
 
@@ -387,32 +357,43 @@ export function Tilt({ children, max = 10 }) {
   );
 }
 
-// ---------- Pictures ----------
-
-// A picture over something that can stand on its own: it only shows once it's all there, and steps aside when it can't
-// load. Both can happen before React listens, hence the look at the image itself.
-export function Photo({ src }) {
-  const [state, setState] = useState("");
-  const look = (img) => {
-    if (img && !img.complete) setState("loading");
-    else if (img && !img.naturalWidth) setState("failed");
-  };
-  return state === "failed" ? null : (
-    <img ref={look} src={src} alt="" loading="lazy" data-loading={state ? "" : undefined} onLoad={() => setState("")} onError={() => setState("failed")} />
-  );
-}
-
-// What a title is about, set as wide as the box it's in (.cover): the art when there's no picture.
-export function Poster({ title }) {
+// Words set as wide as the box they're in (.cover), one a line: short ones wide, long ones narrow, which is what the display
+// font is made for. The box is 160 × 90 with a 9 margin; a letter is about 0.0067 of the font size wide per percent of
+// stretch and 0.68 high.
+export function Poster({ words }) {
+  let y = 79;
+  const lines = words.toReversed().map((word) => {
+    const size = Math.min(words.length > 1 ? 47 : 84, 142 / (0.335 * word.length));
+    const line = { word, y, size, stretch: Math.min(150, Math.max(50, 142 / (0.0067 * size * word.length))) };
+    y -= size * 0.68 + 8;
+    return line;
+  });
   return (
     <svg viewBox="0 0 160 90" preserveAspectRatio="xMidYMax" aria-hidden="true">
-      {poster(title).map((l) => (
-        <text key={l.y} x="9" y={l.y} textLength={l.width} lengthAdjust="spacingAndGlyphs" style={{ fontSize: `${l.size}px`, fontStretch: `${l.stretch}%` }}>
+      {lines.map((l) => (
+        <text
+          key={l.word}
+          x="9"
+          y={l.y.toFixed(1)}
+          textLength="142"
+          lengthAdjust="spacingAndGlyphs"
+          style={{ fontSize: `${l.size.toFixed(1)}px`, fontStretch: `${l.stretch.toFixed()}%` }}
+        >
           {l.word}
         </text>
       ))}
     </svg>
   );
+}
+
+// The browser looks for an address's #section before the page has streamed in, and doesn't find it.
+let landed = false;
+export function Landing() {
+  useEffect(() => {
+    if (!landed) document.getElementById(location.hash.slice(1))?.scrollIntoView();
+    landed = true;
+  }, []);
+  return null;
 }
 
 // ---------- Filtering ----------
@@ -436,7 +417,7 @@ export function Filter({ attr = "f", options, children, color }) {
     <div id={id} className="stack">
       <div className="seg" role="group" style={{ "--seg-c": color }}>
         {options.map((o) => (
-          <button key={o.value} type="button" aria-pressed={value === o.value} onClick={() => setValue(o.value)}>
+          <button key={o.value} type="button" aria-pressed={value === o.value} disabled={o.count === 0} onClick={() => setValue(o.value)}>
             {o.label}
             {o.count != null && <small>{o.count}</small>}
           </button>
@@ -593,8 +574,7 @@ export function EloChart({ series, height = 230 }) {
 }
 
 // Percentiles within a role, one spoke per skill from 0 in the middle to 100. Point at, tap or tab to a spoke for the
-// numbers behind it. axes: [{ key, label }]; series: [{ name, role, color, values, raw }], null where VLR has no number;
-// options: players to compare with
+// numbers behind it. axes: [{ key, label }]; series: [{ name, role, color, values, raw }]; options: players to compare with
 export function RadarChart({ axes, series, options = [], size = 320 }) {
   const [pick, setPick] = useState("");
   const [on, setOn] = useState(null); // the spoke being read
@@ -602,13 +582,9 @@ export function RadarChart({ axes, series, options = [], size = 320 }) {
   const all = other ? [...series, { ...other, color: "var(--t2)" }] : series;
   const spokes = axes.map((_, i) => [Math.sin((i * 2 * Math.PI) / axes.length), -Math.cos((i * 2 * Math.PI) / axes.length)]);
   const at = (i, v) => spokes[i].map((k) => (50 + (k * v) / 2).toFixed(2));
-  // VLR lacks some numbers for some players: those come as null, and the shape goes straight past that spoke.
-  const ring = (values) => values.flatMap((v, i) => (v == null ? [] : at(i, v).join())).join(" ");
+  const ring = (values) => values.map((v, i) => at(i, v).join()).join(" ");
   const role = series[0]?.role ?? "player";
-  const behind = (s, i) =>
-    s.values[i] == null
-      ? `has no ${axes[i].label.toLowerCase()} numbers on VLR`
-      : `beats ${s.values[i]}% of ${role}s${s.raw ? ` (${STAT_LABELS[axes[i].key]?.[0] ?? ""} ${s.raw[i]})` : ""}`;
+  const behind = (s, i) => `beats ${s.values[i]}% of ${role}s${s.raw ? ` (${STAT_LABELS[axes[i].key]?.[0] ?? ""} ${s.raw[i]})` : ""}`;
   // The whole web answers, with the spoke the pointer is closest to.
   const aim = (e) => {
     const box = e.currentTarget.getBoundingClientRect();
@@ -631,17 +607,14 @@ export function RadarChart({ axes, series, options = [], size = 320 }) {
             ))}
           </svg>
           {all.flatMap((s) =>
-            s.values.map(
-              (v, i) =>
-                v != null && (
-                  <i
-                    key={s.name + i}
-                    className="radar-dot"
-                    data-on={on === i ? "" : undefined}
-                    style={{ left: `${at(i, v)[0]}%`, top: `${at(i, v)[1]}%`, "--c": s.color }}
-                  />
-                ),
-            ),
+            s.values.map((v, i) => (
+              <i
+                key={s.name + i}
+                className="radar-dot"
+                data-on={on === i ? "" : undefined}
+                style={{ left: `${at(i, v)[0]}%`, top: `${at(i, v)[1]}%`, "--c": s.color }}
+              />
+            )),
           )}
         </div>
         {axes.map((axis, i) => (
@@ -659,7 +632,7 @@ export function RadarChart({ axes, series, options = [], size = 320 }) {
             <span>
               {all.map((s) => (
                 <b key={s.name} className="ink" style={{ "--c": s.color }}>
-                  {s.values[i] ?? "–"}
+                  {s.values[i]}
                 </b>
               ))}
             </span>

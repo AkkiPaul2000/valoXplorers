@@ -1,7 +1,5 @@
-/* Pick'em and betting. */
-
+/* Pick'em. */
 /* ---------- Pick'em ---------- */
-
 /* You against the model: the score on both sides, the race between them. */
 .tally {
   display: grid;
@@ -9,6 +7,10 @@
   align-items: center;
   gap: 22px 34px;
   padding: 26px 30px;
+}
+
+.tally:not(:has([data-room="model"])) {
+  grid-template: "you mid" auto / auto minmax(0, 1fr);
 }
 
 .tally-side {
@@ -304,7 +306,7 @@
   right: 11px;
 }
 
-/* Your call against the model's: stamped on once the odds are in. */
+/* Your call against the model's: stamped on once its chance is out. */
 .upset {
   position: absolute;
   bottom: -9px;
@@ -337,14 +339,14 @@
   }
 }
 
-.pick-odds {
+.pick-chance {
   display: grid;
   grid-template-columns: 1fr auto 1fr;
   align-items: baseline;
   gap: 8px;
 }
 
-.pick-odds > b {
+.pick-chance > b {
   font-family: var(--display);
   font-variant-numeric: normal;
   font-size: 1.75rem;
@@ -354,21 +356,21 @@
   line-height: 1;
 }
 
-.pick-odds > small {
+.pick-chance > small {
   font-size: 12.5px;
   color: var(--muted);
 }
 
-.pick-odds > small + b {
+.pick-chance > small + b {
   text-align: right;
 }
 
-.pick-odds > .field {
+.pick-chance > .field {
   grid-column: 1 / -1;
 }
 
 /* Once both ends have met in the middle, the numbers come up, and with them what they mean for you. */
-[data-fresh="true"] :is(.pick-odds > b, p) {
+[data-fresh="true"] :is(.pick-chance > b, p) {
   animation: pop 0.5s var(--spring) var(--met) backwards;
 }
 
@@ -426,497 +428,32 @@
   }
 }
 
-/* Dots thrown from a press (burst() in components/widgets.js). */
-.spark {
+/* Dots thrown from a press (burst() in components/widgets.js). Cut off at the screen's edge: a phone would make the page wider. */
+.sparks {
   position: fixed;
   z-index: 60;
+  inset: 0;
+  overflow: clip;
+  pointer-events: none;
+}
+
+.spark {
+  position: absolute;
   width: 10px;
   height: 10px;
   margin: -5px;
   border-radius: 50%;
-  pointer-events: none;
-}
-
-/* ---------- Betting: plain and calm, colour only says what a price is worth ---------- */
-
-.odds-format {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 12px;
-}
-
-.odds-format button > span {
-  text-transform: capitalize;
-}
-
-/* What looks good and how it went: the same tile twice. */
-.claim {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-content: start;
-  align-items: center;
-  gap: 12px 18px;
-}
-
-.claim > :is(h3, .counts, .small, p:last-child) {
-  grid-column: 1 / -1;
-}
-
-.claim > b {
-  font-family: var(--display);
-  font-variant-numeric: normal;
-  font-size: clamp(2rem, 3.6vw, 2.8rem);
-  font-weight: 850;
-  font-stretch: 112%;
-  letter-spacing: -0.04em;
-  line-height: 1;
-}
-
-.claim a {
-  font-weight: 700;
-  color: var(--text);
-  text-decoration: underline;
-}
-
-/* A dot per price or bet. The bad ones are rings, so it doesn't take colour to tell them apart. */
-.counts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.counts i {
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  background: var(--c);
-}
-
-.counts :is([data-v="No bet"], [data-v="Lost"]) {
-  background: none;
-  box-shadow: inset 0 0 0 3px var(--c);
-}
-
-:is(.counts, .bside) :is([data-v="Value"], [data-v="Won"]) {
-  --c: var(--win);
-}
-
-:is(.counts, .bside) [data-v="Thin"] {
-  --c: var(--yellow);
-}
-
-:is(.counts, .bside) [data-v="No bet"] {
-  --c: var(--dim);
-}
-
-:is(.counts, .bside) [data-v="Lost"] {
-  --c: var(--loss);
-}
-
-.board-top {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 14px 30px;
-  margin-bottom: 20px;
-}
-
-.board-top > p {
-  flex: 1 1 340px;
-}
-
-/* The board: a match per block, a line per side, every column shared. */
-.board {
-  display: grid;
-  grid-template-columns: minmax(130px, 1fr) minmax(160px, 1.1fr) repeat(3, auto) minmax(130px, 1.5fr) auto auto;
-  column-gap: 26px;
-}
-
-.bhead,
-.bmatch {
-  grid-column: 1 / -1;
-  display: grid;
-  grid-template-columns: subgrid;
-  align-items: center;
-}
-
-.bhead {
-  padding-bottom: 10px;
-  font-size: 12.5px;
-  font-weight: 700;
-  color: var(--dim);
-}
-
-.bmatch {
-  position: relative;
-  row-gap: 4px;
-  margin: 0 -10px;
-  padding: 14px 10px;
-  border-top: 1px solid var(--line);
-  transition: background-color 0.2s;
-}
-
-.bmatch:hover {
-  border-radius: 14px;
-  background: var(--surface-2);
-}
-
-.bmatch > a {
-  grid-row: span 2;
-  display: grid;
-  gap: 2px;
-}
-
-.bmatch > a > :last-child {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  margin-top: 4px;
-}
-
-.bmatch > a:hover > :last-child {
-  color: var(--accent-ink);
-}
-
-.bmatch .stretch:focus-visible {
-  outline: none;
-}
-
-.bmatch .stretch:focus-visible::after {
-  outline: 3px solid var(--accent-ink);
-}
-
-.bside {
-  display: contents;
-}
-
-.bside em {
-  font-style: normal;
-  font-size: 12.5px;
-  color: var(--muted);
-}
-
-.bside > span > b,
-.bside > b {
-  font-family: var(--display);
-  font-size: 1.12rem;
-  font-weight: 750;
-}
-
-.bside > b {
-  text-align: right;
-}
-
-/* On a wide screen the column heads carry these. */
-.bside small {
-  position: absolute;
-  clip-path: inset(50%);
-}
-
-.bteam {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-}
-
-.bside > .bteam > b {
-  font-size: 1.02rem;
-}
-
-/* Expected return on one scale for the whole board: nothing in the middle, losses to the left, value in the shaded part. */
-.edge {
-  position: relative;
-  height: 30px;
-  border-radius: 8px;
-  background:
-    linear-gradient(var(--line-2), var(--line-2)) 50% 0 / 2px 100% no-repeat,
-    linear-gradient(90deg, transparent var(--good), color-mix(in srgb, var(--win) 17%, transparent) 0),
-    var(--surface-2);
-}
-
-.bmatch:hover .edge {
-  background-color: var(--solid);
-}
-
-.edge::before,
-.edge::after {
-  content: "";
-  position: absolute;
-  background: var(--c);
-}
-
-.edge::before {
-  inset: 13.5px calc(100% - max(50%, var(--at))) 13.5px min(50%, var(--at));
-}
-
-.edge::after {
-  top: 8px;
-  left: calc(var(--at) - 7px);
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  box-shadow: 0 0 0 2px var(--solid);
-}
-
-.price-key {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
-  gap: 12px 26px;
-  padding: 16px 18px;
-  border-radius: 16px;
-  background: var(--surface-2);
-  font-size: 13.5px;
-}
-
-.board + .price-key {
-  margin-top: 12px;
-}
-
-.price-key > div {
-  display: grid;
-  grid-template-columns: 78px minmax(0, 1fr);
-  align-items: baseline;
-  gap: 10px;
-}
-
-.price-key dt {
-  font-weight: 700;
-}
-
-.price-key dd {
-  color: var(--muted);
-}
-
-.betted {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 8px 16px;
-  padding: 13px 15px;
-  border-radius: 16px;
-  background: var(--surface-2);
-}
-
-.betted > .display {
-  font-size: 1.35rem;
-  text-align: right;
-}
-
-.betted > .muted {
-  text-align: right;
-}
-
-/* ---------- Betting desk ---------- */
-
-.check {
-  display: grid;
-  gap: 14px;
-  align-content: start;
-  padding: 18px;
-  border-radius: 18px;
-  background: var(--surface-2);
-}
-
-.check .display {
-  font-size: 1.3rem;
-}
-
-.check dl {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 12px 20px;
-}
-
-.check :is(dt, dd) {
-  font-size: 12.5px;
-  color: var(--muted);
-}
-
-.check dt + dd {
-  font-family: var(--display);
-  font-size: 1.55rem;
-  font-weight: 800;
-  line-height: 1.2;
-  color: var(--text);
-}
-
-.check dt + .win {
-  color: var(--win-ink);
-}
-
-.check dt + .loss {
-  color: var(--loss-ink);
-}
-
-.field [data-k="has"] {
-  background: var(--muted);
-}
-
-.field [data-k="spare"] {
-  background: var(--win);
-}
-
-.field [data-k="short"] {
-  background: none;
-  box-shadow: inset 0 0 0 2.5px var(--loss);
-}
-
-.field [data-k="stake"] {
-  background: var(--text);
-}
-
-.calc {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
-  gap: 20px 34px;
-  padding: 20px;
-  border-radius: 18px;
-  background: var(--surface-2);
-}
-
-.calc > div {
-  display: grid;
-  gap: 10px;
-  align-content: start;
-}
-
-.calc .field {
-  max-width: 460px;
-}
-
-.calc label {
-  display: grid;
-  gap: 6px;
-  font-size: 13.5px;
-}
-
-.calc .input {
-  width: 100%;
-  font-family: var(--display);
-  font-size: 1.2rem;
-  font-weight: 750;
-}
-
-.calc .seg {
-  justify-self: start;
-  margin-top: 4px;
-  background: var(--solid);
-}
-
-.calc .seg button:hover:not([aria-pressed="true"]) {
-  background: var(--surface-2);
-}
-
-.calc-side {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 2px 16px;
-  padding: 12px 0;
-  border-top: 1px solid var(--line-2);
-}
-
-.calc-side output {
-  grid-row: 2;
-  font-family: var(--display);
-  font-size: 1.55rem;
-  font-weight: 800;
-  line-height: 1.2;
-}
-
-.calc-side small {
-  grid-column: 1 / -1;
-  font-size: 13.5px;
-  color: var(--muted);
-}
-
-.calc-side .btn {
-  grid-area: 1 / 2 / span 2;
-}
-
-.calc a {
-  font-weight: 700;
-  color: var(--text);
-  text-decoration: underline;
-}
-
-.bet-sums {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
-  gap: 12px;
-}
-
-.bet > .grow {
-  display: grid;
-}
-
-.bet a {
-  justify-self: start;
-  line-height: 24px;
-  font-weight: 700;
-}
-
-.bet a:hover {
-  color: var(--accent-ink);
-}
-
-.bet small {
-  font-size: 12.5px;
-  color: var(--muted);
-}
-
-td.best {
-  color: var(--win-ink);
-  font-weight: 800;
-  background: color-mix(in srgb, var(--win) 12%, transparent);
-}
-
-tr.fair td {
-  color: var(--muted);
-}
-
-/* The last row stretches, so none has a gap: four across on a desktop, two by two on a tablet, one each on a phone.
-   A box that gets the room sets its prices side by side. */
-.markets {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 16px;
-}
-
-.market {
-  flex: 1 1 260px;
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-  gap: 6px 28px;
-  align-content: start;
-  padding: 13px 15px;
-  border-radius: 16px;
-  background: var(--surface-2);
-}
-
-.market > b {
-  grid-column: 1 / -1;
-}
-
-.spot {
-  display: grid;
-  gap: 14px;
 }
 
 @media (max-width: 720px) {
-  .betted > :nth-child(n + 3) {
-    grid-column: 1 / -1;
-    text-align: left;
-  }
-
   .tally {
     grid-template: "you model" auto "mid mid" auto / 1fr 1fr;
     gap: 20px 12px;
     padding: 20px 18px;
+  }
+
+  .tally:not(:has([data-room="model"])) {
+    grid-template: "you" auto "mid" auto / 1fr;
   }
 
   .tally-side {
@@ -934,108 +471,5 @@ tr.fair td {
   /* Centred while the matches fit on one line, from the left once they wrap. */
   .race > div {
     justify-self: center;
-  }
-
-  /* Fits a 390px phone; on a narrower one the headers break in two instead of running off. */
-  .books :is(th, td) {
-    padding-inline: 6px;
-  }
-
-  .books th {
-    white-space: normal;
-  }
-
-  .odds-format button > span {
-    position: absolute;
-    clip-path: inset(50%);
-  }
-
-  .odds-format button > small {
-    font: inherit;
-  }
-
-  .calc {
-    grid-template-columns: minmax(0, 1fr);
-    padding: 16px;
-  }
-
-  .check {
-    padding: 16px;
-  }
-}
-
-/* Too narrow for the board's columns: every number gets its label back. */
-@media (max-width: 960px) {
-  .board {
-    display: block;
-  }
-
-  .bhead {
-    display: none;
-  }
-
-  .bmatch {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 16px;
-    padding: 16px 10px;
-  }
-
-  .bmatch:first-of-type {
-    border-top: 0;
-  }
-
-  .bmatch > a {
-    grid-row: auto;
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-
-  .bmatch > a > .muted {
-    grid-row: 2;
-  }
-
-  .bmatch > a > :last-child {
-    grid-area: 1 / 2 / span 2;
-  }
-
-  .bside {
-    display: grid;
-    grid-template: "team team team chip" auto "say worth pays ev" auto "edge edge edge edge" auto / auto auto minmax(0, 1fr) auto;
-    gap: 8px 18px;
-    align-items: center;
-  }
-
-  .bside > * {
-    align-self: start;
-  }
-
-  .bside > .bteam {
-    grid-area: team;
-    align-self: center;
-  }
-
-  .bside > .verdict {
-    grid-area: chip;
-    justify-self: end;
-    align-self: center;
-  }
-
-  .bside > .edge {
-    grid-area: edge;
-    align-self: stretch;
-  }
-
-  .bside small {
-    position: static;
-    display: block;
-    clip-path: none;
-    font-family: var(--font-body);
-    font-size: 12.5px;
-    font-weight: 500;
-    line-height: 1.5;
-    color: var(--muted);
-  }
-
-  .bside em {
-    display: block;
   }
 }

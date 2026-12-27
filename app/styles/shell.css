@@ -1,7 +1,5 @@
 /* Everything around the page: the dot field, header, navigation, ticker and footer. */
-
 /* ---------- Backdrop: two washes of the section's colour under a canvas of dots (components/backdrop.js) ---------- */
-
 .backdrop {
   position: fixed;
   inset: 0;
@@ -76,7 +74,6 @@ main:focus {
 }
 
 /* ---------- Header ---------- */
-
 /* Full-width band with a fade, so content scrolling up doesn't show through around the floating bar. */
 .site-header {
   position: sticky;
@@ -210,7 +207,6 @@ main:focus {
 }
 
 /* ---------- Theme switch: a little sky with a sun that sets ---------- */
-
 .theme {
   position: relative;
   flex-shrink: 0;
@@ -269,7 +265,6 @@ main:focus {
 }
 
 /* ---------- Ticker: live matches, then the latest results, scrolling ---------- */
-
 .ticker {
   position: relative;
   z-index: 1;
@@ -340,7 +335,6 @@ main:focus {
 }
 
 /* ---------- Trails and section jumps ---------- */
-
 .crumbs {
   display: flex;
   flex-wrap: wrap;
@@ -403,11 +397,11 @@ main:focus {
 }
 
 /* ---------- Footer ---------- */
-
 .footer {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
+  align-items: start;
   gap: 28px;
   padding: 36px 16px 52px;
   border-top: 1px solid var(--line);
@@ -433,8 +427,14 @@ main:focus {
   color: var(--accent-ink);
 }
 
-/* ---------- Narrow desktops: icons only, except where you are ---------- */
+/* GRID's logo is black, so it's on white in both themes. */
+.grid-logo {
+  padding: 6px;
+  border-radius: 6px;
+  background: #fff;
+}
 
+/* ---------- Narrow desktops: icons only, except where you are ---------- */
 @media (min-width: 721px) and (max-width: 1230px) {
   .nav a:not([aria-current]) span {
     display: none;
@@ -442,7 +442,6 @@ main:focus {
 }
 
 /* ---------- Phones: a labelled tab bar in thumb reach, the rest behind "More" ---------- */
-
 @media (max-width: 720px) {
   /* The tab bar covers this much: what you tab to stops above it. */
   html {

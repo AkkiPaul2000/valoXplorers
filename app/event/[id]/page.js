@@ -1,118 +1,69 @@
-import { Fragment, Suspense } from "react";
-import { Link } from "@/components/widgets";
 import { notFound } from "next/navigation";
-import { ArrowUpRight, CalendarDays, Check, Coins, Crown, Dices, GitBranch, Layers, MapPin, Target, Trophy } from "lucide-react";
-import { stageOf } from "@/lib/bracket";
-import { getBracket, getEvent, getEventMatches, getTournamentInfo, isLive } from "@/lib/data";
-import Bracket from "@/components/Bracket";
-import { MatchRow } from "@/components/live";
-import { CardHead, Crumbs, Empty, Flag, JsonLd, Orb, Outage, Page, SectionHead, SubNav, pct } from "@/components/ui";
-import { dateRange } from "@/lib/season";
-import { absolute, pageMeta } from "@/lib/site";
-import { AutoRefresh, LocalTime } from "@/components/widgets";
-
-export const revalidate = 600;
-export const generateStaticParams = async () => [];
+import { CalendarDays, Check, Coins, ListOrdered, Star, Swords, Users } from "lucide-react";
+import { getEvent, getUpdated, isLive } from "@/lib/data";
+import { MatchRow, undecided } from "@/components/live";
+import { Agent, CardHead, Crumbs, Empty, Face, JsonLd, Logo, Orb, Page, STATUS, SectionHead, SubNav, pct, shortDate, signed } from "@/components/ui";
+import { AutoRefresh, Link } from "@/components/widgets";
+import { COPY, absolute, pageMeta } from "@/lib/site";
 
 // One sentence for search results and link previews.
 const summary = (e) =>
-  `${e.name}${e.dates ? ` (${e.dates})` : ""}${e.location ? ` in ${e.location}` : ""}${e.prize ? `, ${e.prize} prize pool` : ""}: format, live bracket, title odds, schedule and team rosters.`;
+  `${e.name} (${e.dates})${e.prize ? `, ${e.prize} prize pool` : ""}: schedule with win chances, results, standings, best players and rosters.`;
 
 export async function generateMetadata({ params }) {
   const { id } = await params;
-  const event = await getEvent(id).catch(() => undefined);
+  const event = await getEvent(id);
   if (!event)
-    return pageMeta({ title: "Valorant tournament", description: "Valorant tournament format, bracket and schedule.", path: `/event/${id}`, noindex: true });
+    return pageMeta({ title: "Valorant tournament", description: "Valorant tournament schedule and standings.", path: `/event/${id}`, noindex: true });
   return pageMeta({
-    title: `${event.name}: bracket, schedule & prize pool`,
+    title: `${event.name}: schedule, results & standings`,
     description: summary(event),
     path: `/event/${id}`,
     image: `/event/${id}/opengraph-image`,
   });
 }
 
-// A date as YYYY-MM-DD in the same local time span() parsed it in.
-const ymd = (t) => {
-  const d = new Date(t);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-};
+const ymd = (t) => new Date(t).toISOString().slice(0, 10);
 
-// The tournament as a SportsEvent for search engines: dates, place, teams.
-function eventLd(event, id) {
-  const when = span(event.dates, yearOf(event));
-  const online = !event.location || /online/i.test(event.location);
-  return {
-    "@context": "https://schema.org",
-    "@type": "SportsEvent",
-    name: event.name,
-    description: summary(event),
-    sport: "Valorant",
-    url: absolute(`/event/${id}`),
-    ...(event.logo && { image: event.logo }),
-    ...(when && { startDate: ymd(when[0]), ...(when[1] && { endDate: ymd(when[1]) }) }),
-    eventStatus: "https://schema.org/EventScheduled",
-    eventAttendanceMode: `https://schema.org/${online ? "Online" : "Offline"}EventAttendanceMode`,
-    location: online
-      ? { "@type": "VirtualLocation", url: `https://www.vlr.gg/event/${id}` }
-      : { "@type": "Place", name: event.location, address: event.location },
-    ...(event.teams.length && {
-      competitor: event.teams.map((t) => ({ "@type": "SportsTeam", name: t.name, ...(t.id && { url: absolute(`/team/${t.id}`) }) })),
-    }),
-  };
-}
+// The tournament as a SportsEvent for search engines: dates and teams.
+const eventLd = (event, id) => ({
+  "@context": "https://schema.org",
+  "@type": "SportsEvent",
+  name: event.name,
+  description: summary(event),
+  sport: "Valorant",
+  url: absolute(`/event/${id}`),
+  ...(event.logo && { image: event.logo }),
+  startDate: ymd(event.start),
+  endDate: ymd(event.end),
+  eventStatus: "https://schema.org/EventScheduled",
+  location: { "@type": "VirtualLocation", url: absolute(`/event/${id}`) },
+  ...(event.teams.length && { competitor: event.teams.map((t) => ({ "@type": "SportsTeam", name: t.name, url: absolute(`/team/${t.id}`) })) }),
+});
 
-const DAY = 864e5;
-const finished = (m) => m.teams.some((t) => t.score != null) && !isLive(m);
+const finished = (m) => m.state === "final";
 
-const yearOf = (event) => (event.dates.match(/\d{4}/g) ?? event.name.match(/20\d\d/g))?.at(-1) ?? new Date().getFullYear();
-
-// "Sep 24–Oct 4", "Oct 7–18" or "Oct 18" in the given year → [start, end] in ms; an end still "TBD" is null.
-function span(dates = "", year) {
-  const [a, b = a] = dates.split(/\s*[–-]\s*/).map((s) => s.replace(/,?\s*\d{4}$/, "").trim());
-  const start = Date.parse(`${a} ${year}`);
-  let end = Date.parse(`${/^\d/.test(b) ? `${a.match(/[A-Za-z]+/)?.[0]} ${b}` : b} ${year}`);
-  if (end < start) end = Date.parse(`${b} ${Number(year) + 1}`);
-  return Number.isFinite(start) ? [start, Number.isFinite(end) ? end + DAY - 1 : null] : null;
-}
-
-// Where the tournament stands: its stages in order, one dot per match on the day it's played. A stage without a match
-// list goes by its dates.
-function Stages({ event, matches }) {
-  const now = Date.now();
-  const stages = [...event.stages].reverse().map((s) => {
-    const own = matches.filter((m) => m.event === s.name);
-    const played = own.filter(finished).length;
-    const [start, end] = span(s.dates, yearOf(event)) ?? [Infinity];
-    const dated = now < start ? "next" : end && now > end ? "done" : "now";
-    const state = own.length ? (played === own.length ? "done" : played || own.some(isLive) ? "now" : "next") : dated;
-    const days = {};
-    for (const m of own) (days[m.day] ??= []).push(m);
-    return { ...s, own, played, state, days: Object.entries(days) };
-  });
-  if (!stages.length) return null;
+// Where the tournament stands: its stages in order, one dot per match on the day it's played.
+function Stages({ stages }) {
   return (
     <ol className="flow">
-      {stages.map((s, i) => (
-        <li key={s.name} data-state={s.state}>
-          <div className="row">
-            <span className="flow-step">{s.state === "done" ? <Check size={17} aria-label="Done" /> : i + 1}</span>
-            <div>
-              <b>{s.name}</b>
-              <div className="small muted">
-                {[
-                  /^(TBD)?$/.test(s.dates) ? "Dates to be announced" : dateRange(s.dates),
-                  s.own.length > 0 ? `${s.played} of ${s.own.length} played` : { done: "done", now: "under way" }[s.state],
-                ]
-                  .filter(Boolean)
-                  .join(" · ")}
+      {stages.map((s, i) => {
+        const played = s.matches.filter(finished).length;
+        const days = [...Map.groupBy(s.matches, (m) => shortDate(m.time))];
+        return (
+          <li key={s.id} data-state={{ completed: "done", ongoing: "now" }[s.status]}>
+            <div className="row">
+              <span className="flow-step">{s.status === "completed" ? <Check size={17} aria-label="Done" /> : i + 1}</span>
+              <div>
+                <b>{s.name}</b>
+                <div className="small muted">
+                  {s.dates} · {played} of {s.matches.length} played
+                </div>
               </div>
             </div>
-          </div>
-          {s.own.length > 0 && (
-            <div className="flow-days" role="img" aria-label={`One dot per match: ${s.played} of ${s.own.length} played over ${s.days.length} days`}>
-              {s.days.map(([day, list], d) => {
-                const [, month, date] = day.match(/([A-Z][a-z]{2})[a-z]* (\d+), \d{4}/) ?? ["", "", ""];
-                const label = d && s.days[d - 1][0].includes(month) ? date : `${month} ${date}`;
+            <div className="flow-days" role="img" aria-label={`One dot per match: ${played} of ${s.matches.length} played over ${days.length} days`}>
+              {days.map(([day, list], d) => {
+                const [month, date] = day.split(" ");
                 return (
                   <span key={day}>
                     <span style={{ gridTemplateRows: `repeat(${Math.min(5, list.length)}, auto)` }}>
@@ -120,298 +71,182 @@ function Stages({ event, matches }) {
                         <i
                           key={m.id}
                           data-s={isLive(m) ? "live" : finished(m) ? "done" : undefined}
-                          title={`${m.series}: ${m.teams.map((t) => (t.score == null ? t.name : `${t.name} ${t.score}`)).join(" vs ")}`}
+                          title={m.teams.map((t) => (t.score == null ? t.name : `${t.name} ${t.score}`)).join(" vs ")}
                         />
                       ))}
                     </span>
-                    {(s.days.length <= 14 || !d || d === s.days.length - 1) && <small>{label}</small>}
+                    {/* Many days: the first and the last are named, the rest keep the line. */}
+                    <small>{days.length > 14 && d && d < days.length - 1 ? "\u00a0" : d && days[d - 1][0].startsWith(month) ? date : day}</small>
                   </span>
                 );
               })}
             </div>
-          )}
-        </li>
-      ))}
+          </li>
+        );
+      })}
     </ol>
   );
 }
 
-// The favourite out of a hundred simulations of the bracket, or the winner once its final is played.
-function Favourite({ event, bracket, stage }) {
-  const { graph, odds } = bracket;
-  const final = graph.nodes[graph.final];
-  const winner = final?.teams[final.winner];
-  const [key, top] = Object.entries(odds).sort((a, b) => b[1].title - a[1].title)[0] ?? [];
-  if (!winner && !top?.title) return null;
-  const team =
-    winner ??
-    Object.values(graph.nodes)
-      .flatMap((n) => n.teams)
-      .find((t) => t?.key === key);
-  const of100 = winner ? 100 : Math.round(top.title * 100);
-  return (
-    <a href={winner ? "#bracket" : `#roll-${event.id}`} className={`fav${winner ? " won" : ""}`}>
-      <span className="row">
-        <Orb src={team.logo} size={46} name={team.name} />
-        <span>
-          <small>{stage ? `${winner ? "Won" : "Favourite to win"} ${stage}` : winner ? "Champion" : "Title favourite"}</small>
-          <b>{team.name}</b>
-        </span>
-        {winner && <Crown size={26} />}
-      </span>
-      {!winner && (
-        <>
-          <span className="fav-odds">
-            <span className="ten" aria-hidden="true">
-              {Array.from({ length: 100 }, (_, i) => (
-                <i key={i} data-on={i < of100 ? "" : undefined} style={{ "--n": i }} />
-              ))}
-            </span>
-            <span>
-              <b className="display">{of100}</b> of 100 simulated {stage ? "brackets" : "tournaments"}
-            </span>
-          </span>
-          <span className="btn">
-            <Dices size={16} /> Roll the rest
-          </span>
-        </>
-      )}
-    </a>
+// The rest of a long list, behind a button.
+const Rest = ({ n, children }) =>
+  n > 0 && (
+    <details className="rest">
+      <summary className="btn">Show the other {n}</summary>
+      {children}
+    </details>
   );
-}
 
-// The written format comes from Liquipedia (VLR doesn't publish one). undefined: no answer; null: no page.
-async function TournamentFormat({ event }) {
-  const info = await getTournamentInfo(event.name).catch(() => undefined);
-  const facts = [
-    ["Tier", info?.tier],
-    ["Played", info?.type],
-    ["Venue", [info?.venue, info?.city].filter(Boolean).join(", ")],
-    ["Organizer", info?.organizer],
-    ["Patch", info?.patch],
-  ].filter(([, value]) => value);
+function Standings({ stages }) {
+  const groups = stages.flatMap((s) => s.groups.map((g) => ({ ...g, title: g.name || s.name, note: g.name && s.name })));
   return (
-    <div className="format">
-      {info?.format.length ? (
-        <ul>
-          {info.format.map((b, i) => (
-            <li key={i} data-depth={b.depth} style={{ "--depth": b.depth - 1 }}>
-              {/* The numbers people scan for stand out. */}
-              {b.text.split(/\b(Bo\d|top \d+|\d+ (?:teams|groups))\b/i).map((part, j) => (j % 2 ? <b key={j}>{part}</b> : part))}
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <Empty>
-          {info === undefined
-            ? "Liquipedia, where the written format comes from, isn't answering right now."
-            : "We couldn't find a written format for this tournament on Liquipedia yet."}
-        </Empty>
-      )}
-      {facts.length > 0 && (
-        <dl>
-          {facts.map(([label, value]) => (
-            <div key={label}>
-              <dt>{label}</dt>
-              <dd>{value}</dd>
-            </div>
-          ))}
-        </dl>
-      )}
-      {info && (
-        <a href={info.url} target="_blank" rel="noopener noreferrer" className="small muted">
-          Format from Liquipedia (CC-BY-SA) <ArrowUpRight size={13} />
-        </a>
-      )}
-    </div>
-  );
-}
-
-// For bracket layouts the graph doesn't know (several groups on one page): columns as VLR lists them.
-function PlainBracket({ bracket }) {
-  return (
-    <div className="bk">
-      <h3>{bracket.name}</h3>
-      <div className="bk-scroll">
-        <div className="bk-grid" style={{ "--cols": bracket.cols.length }}>
-          {bracket.cols.map((col, c) => (
-            <Fragment key={col.label}>
-              <span className="bk-label" style={{ gridArea: `1 / ${c + 1}` }}>
-                {col.label}
-              </span>
-              <div className="bk-col" style={{ gridArea: `2 / ${c + 1}` }}>
-                {col.matches.map((m, i) => {
-                  const done = m.teams.some((t) => t.winner);
-                  const body = (
-                    <>
-                      <div className="bm-head">
-                        <span>{m.time ? <LocalTime ts={m.time} short /> : `Match ${i + 1}`}</span>
-                        {done && <b>Final</b>}
-                      </div>
-                      {m.teams.map((t, j) => (
-                        <div key={j} className={`bt${t.winner ? " won" : done ? " lost" : ""}`}>
-                          <Orb src={t.logo} size={22} name={t.name} />
-                          <span className="ellipsis">{t.name}</span>
-                          <b>{t.score ?? ""}</b>
-                        </div>
-                      ))}
-                    </>
-                  );
-                  return (
-                    <div key={m.id ?? i} className="bk-slot">
-                      {m.id ? (
-                        <Link href={`/match/${m.id}`} prefetch={false} className="bm">
-                          {body}
-                        </Link>
-                      ) : (
-                        <div className="bm">{body}</div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            </Fragment>
-          ))}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-const MEDALS = ["#ffcf4a", "#dfe3ee", "#e7a46f"];
-const money = (s) => Number(s.match(/\d[\d,.]*/)?.[0].replace(/,/g, "")) || 0;
-
-// One row per place: what it pays, that amount against the first prize, and who took it.
-function Prizes({ event }) {
-  const names = Object.fromEntries(event.teams.map((t) => [t.id, t.name]));
-  const places = [];
-  for (const p of event.prizes) {
-    if (places.at(-1)?.place !== p.place) places.push({ ...p, teams: [], open: 0 });
-    if (p.team === "TBD") places.at(-1).open += 1;
-    else places.at(-1).teams.push({ id: p.teamId, logo: p.logo, name: names[p.teamId] ?? p.team.replace(/ Spoiler hidden$/, "") });
-  }
-  const top = Math.max(...places.map((p) => money(p.prize)));
-  return (
-    <section id="prizes" className="card reveal">
-      <CardHead icon={<Trophy size={18} />} color="var(--orange)" title={top ? "Prizes" : "Placements"} />
-      <ol className={`prizes${top ? "" : " unpaid"}`}>
-        {places.map((p, i) => (
-          <li key={p.place} style={{ "--tier": MEDALS[i], "--share": money(p.prize) / top }}>
-            <span className="tier">{p.place}</span>
-            {top > 0 && (
-              <>
-                <span className="prize-sum">
-                  <b className="display">{p.prize}</b> {money(p.prize) > 0 && /[–-]/.test(p.place) && <small>each</small>}
-                </span>
-                <span className="prize-bar" />
-              </>
-            )}
-            <span className="row wrapflex">
-              {p.teams.map((t) => {
-                const Tag = t.id ? Link : "span";
-                return (
-                  <Tag key={t.name} {...(t.id && { href: `/team/${t.id}`, prefetch: false })} className="chip">
-                    <Orb src={t.logo} size={24} name={t.name} /> {t.name}
-                  </Tag>
-                );
-              })}
-              {p.open > 0 && <span className="small muted">{p.teams.length ? `${p.open} more to be decided` : "To be decided"}</span>}
-            </span>
-          </li>
+    <section id="standings" className="card reveal">
+      <CardHead
+        icon={<ListOrdered size={18} />}
+        color="var(--mint)"
+        title="Standings"
+        info="Counted from the results: matches first, then the difference in maps, then in rounds. A tournament can have tie-breakers of its own, so its official order may differ."
+      />
+      <div className="grid g2">
+        {groups.map((g) => (
+          <div key={`${g.note} ${g.title}`} className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th colSpan={2}>
+                    {g.title} {g.note && <span className="dim">· {g.note}</span>}
+                  </th>
+                  <th className="num">Matches</th>
+                  <th className="num">Maps</th>
+                  <th className="num">Rounds</th>
+                </tr>
+              </thead>
+              <tbody>
+                {g.rows.map((t, i) => (
+                  <tr key={t.id}>
+                    <td className="dim">{i + 1}</td>
+                    <td>
+                      <Link href={`/team/${t.id}`} prefetch={false} className="row">
+                        <Logo src={t.logo} size={22} />
+                        <b className="ellipsis">{t.name}</b>
+                      </Link>
+                    </td>
+                    <td className="num strong">
+                      {t.w}–{t.l}
+                    </td>
+                    <td className="num">{signed(t.maps)}</td>
+                    <td className="num">{signed(t.rounds)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         ))}
-      </ol>
+      </div>
     </section>
   );
 }
 
-// Rosters: teams still in come first, by title odds. bracket: the one that decides the title, if it's there yet.
-function Teams({ event, bracket }) {
-  const out = (t) => !!bracket?.out.includes(t.id);
-  const odds = (t) => bracket?.odds[t.id] ?? { title: 0, final: 0 };
-  const teams = [...event.teams].sort((a, b) => out(a) - out(b) || odds(b).title - odds(a).title || odds(b).final - odds(a).final);
-  const players = (t) => t.players.filter((p) => p.id);
-  const announced = teams.some((t) => players(t).length);
-  const cards = teams.map((t) => (
-    <div key={t.id ?? t.name} className={`card roster${t.id ? " glow" : ""}`} data-out={out(t) ? "" : undefined}>
-      <div className="row">
-        <Orb src={t.logo} size={52} name={t.name} />
-        <div className="grow">
-          <h3>
-            {t.id ? (
+function Stars({ stars }) {
+  return (
+    <section id="players" className="card reveal">
+      <CardHead
+        icon={<Star size={18} />}
+        color="var(--violet)"
+        title="Best players here"
+        info="By rating over this tournament's maps, among those who played at least a third as many rounds as whoever played the most."
+      />
+      {stars.map((p, i) => (
+        <Link key={p.id} href={`/player/${p.id}`} prefetch={false} className="list-row star">
+          <b className="display dim">{i + 1}</b>
+          <Face agent={p.agents[0]?.agent} name={p.name} size={44} />
+          <span className="grow">
+            <b className="ellipsis">{p.name}</b>
+            <small className="muted ellipsis">{p.teamName}</small>
+          </span>
+          <span className="row">
+            {p.agents.slice(0, 3).map(({ agent }) => (
+              <Agent key={agent} name={agent} size={26} />
+            ))}
+          </span>
+          <span className="star-stats">
+            {[
+              ["Rating", p.rating.toFixed(2)],
+              ["K:D", p.kd.toFixed(2)],
+              ["ADR", p.adr.toFixed(0)],
+              ["KAS", pct(p.kas)],
+            ].map(([label, value]) => (
+              <span key={label}>
+                <small>{label}</small>
+                <b className="display">{value}</b>
+              </span>
+            ))}
+          </span>
+        </Link>
+      ))}
+    </section>
+  );
+}
+
+const SHOWN = 16; // results and teams before the rest folds away
+
+// Everyone taking part, the highest-rated first, with the five who played last.
+function Teams({ teams }) {
+  const cards = teams
+    .toSorted((a, b) => (b.rating ?? 0) - (a.rating ?? 0))
+    .map((t) => (
+      <div key={t.id} className="card roster glow">
+        <div className="row">
+          <Orb src={t.logo} size={52} name={t.name} />
+          <div className="grow">
+            <h3>
               <Link href={`/team/${t.id}`} prefetch={false} className="stretch">
                 {t.name}
               </Link>
-            ) : (
-              t.name
-            )}
-          </h3>
-          {t.note && <span className="small muted">{t.note}</span>}
-        </div>
-        {out(t) ? (
-          <span className="chip" style={{ "--c": "var(--loss)" }}>
-            Out
-          </span>
-        ) : (
-          bracket?.odds[t.id] && (
-            <span className="chip" style={{ "--c": "var(--yellow)" }} title="Chance to win the title">
-              <Crown size={13} /> {pct(odds(t).title)}
+            </h3>
+            <span className="small muted">
+              {[t.rating && `${t.rating}\u00a0Elo`, t.w + t.l > 0 && `${t.w}–${t.l}\u00a0here`].filter(Boolean).join("\u00a0· ") || "First matches ahead"}
             </span>
-          )
-        )}
-      </div>
-      {announced && (
+          </div>
+        </div>
         <div className="row wrapflex">
-          {players(t).map((p) => (
+          {t.players.map((p) => (
             <Link key={p.id} href={`/player/${p.id}`} prefetch={false} className="chip above">
-              <Flag cc={p.flag} /> {p.name}
+              {p.name}
             </Link>
           ))}
-          {!players(t).length && <span className="small muted">Roster to be announced</span>}
+          {!t.players.length && <span className="small muted">No lineup on record yet</span>}
         </div>
-      )}
-    </div>
-  ));
+      </div>
+    ));
   return (
     <section id="teams" className="stack reveal">
-      <SectionHead
-        title={`${teams.length} teams`}
-        sub={!announced ? "Rosters to be announced." : bracket?.core ? "Teams still in come first, by their chance to win the title." : undefined}
-      />
+      <SectionHead title={`${teams.length} teams`} sub="The highest-rated first, each with the five who played its last map." />
       <div className="grid g3">{cards.slice(0, SHOWN)}</div>
-      {cards.length > SHOWN && (
-        <details className="teams-more">
-          <summary className="btn">Show the other {cards.length - SHOWN}</summary>
-          <div className="grid g3">{cards.slice(SHOWN)}</div>
-        </details>
-      )}
+      <Rest n={cards.length - SHOWN}>
+        <div className="grid g3">{cards.slice(SHOWN)}</div>
+      </Rest>
     </section>
   );
 }
 
-const SHOWN = 16; // teams before the rest fold away
-
 export default async function EventPage({ params }) {
   const { id } = await params;
-  if (!/^\d+$/.test(id)) notFound();
-  const [event, listed] = await Promise.all([getEvent(id).catch(() => undefined), getEventMatches(id).catch(() => null)]);
-  if (event === undefined) {
-    return (
-      <Page>
-        <Outage />
-      </Page>
-    );
-  }
+  const event = await getEvent(id);
   if (!event) notFound();
-  const matches = listed ?? [];
-  const bracket = await getBracket(event).catch(() => null);
-  const stage = stageOf(event);
-  const upcoming = matches.filter((m) => !finished(m));
+  const { stages, teams, stars } = event;
+  const matches = stages.flatMap((s) => s.matches).sort((a, b) => a.time - b.time);
+  const left = matches.filter((m) => !finished(m) && !undecided(m));
+  const open = matches.filter(undecided);
   const results = matches.filter(finished).reverse();
   const live = matches.filter(isLive).length;
+  const grouped = stages.some((s) => s.groups.length);
+  const row = (m) => <MatchRow key={m.id} m={m} />;
   const facts = [
     [CalendarDays, "Dates", event.dates],
     [Coins, "Prize pool", event.prize],
-    [MapPin, "Place", event.location],
+    [Users, "Teams", teams.length],
+    [Swords, "Matches played", `${results.length} of ${matches.length}`],
   ].filter(([, , value]) => value);
 
   return (
@@ -429,104 +264,65 @@ export default async function EventPage({ params }) {
           <Orb src={event.logo} size={110} alt={`${event.name} logo`} name={event.name} />
           <div>
             <div className="row wrapflex">
-              {event.series && <span className="eyebrow">{event.series}</span>}
-              {live > 0 && (
+              {live > 0 ? (
                 <a href="#matches" className="chip" style={{ "--c": "var(--red)" }}>
-                  <span className="live-dot" /> {live} live now
+                  <span className="live-dot" /> {live} {COPY ? "started" : "live now"}
                 </a>
+              ) : (
+                <span className="chip" style={{ "--c": STATUS[event.status].color }}>
+                  {STATUS[event.status].label}
+                </span>
               )}
-              {upcoming.length > 0 && <AutoRefresh at={Date.now()} every={live ? 300 : revalidate} />}
+              {event.status !== "completed" && <AutoRefresh at={await getUpdated()} />}
             </div>
             <h1>{event.name}</h1>
-            {event.desc && <p className="muted">{event.desc}</p>}
             <dl>
               {facts.map(([Icon, label, value]) => (
                 <div key={label}>
                   <dt>
                     <Icon size={14} /> {label}
                   </dt>
-                  <dd>
-                    {label === "Place" && <Flag cc={event.flag} />} {value}
-                  </dd>
+                  <dd>{value}</dd>
                 </div>
               ))}
             </dl>
           </div>
-          {bracket && <Favourite event={event} bracket={bracket} stage={stage} />}
         </div>
-        <Stages event={event} matches={matches} />
+        {matches.length > 0 && <Stages stages={stages} />}
       </section>
 
       <SubNav
-        label="Event sections"
+        label="Tournament sections"
         items={[
-          ...(event.brackets.length > 0 ? [["bracket", "Bracket"]] : []),
-          ["format", "Format"],
-          ["matches", "Matches"],
-          ...(event.prizes.length > 0 ? [["prizes", "Prizes"]] : []),
-          ...(event.teams.length > 0 ? [["teams", "Teams"]] : []),
+          ["matches", left.length || !results.length ? "Matches" : "Results"],
+          ...(grouped ? [["standings", "Standings"]] : []),
+          ...(stars.length ? [["players", "Players"]] : []),
+          ...(teams.length ? [["teams", "Teams"]] : []),
         ]}
       />
 
-      {bracket ? (
-        <section id="bracket" className="card">
-          <CardHead
-            icon={<GitBranch size={18} />}
-            title="Bracket"
-            info="Where teams go after each match follows the standard layout for this bracket shape; teams VLR has already placed always win. Odds go by team ratings, and by bookmaker prices where a match has them, simulated over every match left."
-          >
-            <Link href="/pickem" className="chip" data-room="pickem" style={{ "--c": "var(--accent)" }}>
-              <Target size={14} /> Pick&apos;em
-            </Link>
-          </CardHead>
-          <Bracket eventId={event.id} eventName={event.name} stage={stage} {...bracket} />
-        </section>
-      ) : (
-        event.brackets.length > 0 && (
-          <section id="bracket" className="card stack" style={{ gap: 22 }}>
-            <CardHead icon={<GitBranch size={18} />} title="Bracket" />
-            {event.brackets.map((b, i) => (
-              <PlainBracket key={i} bracket={b} />
-            ))}
-          </section>
-        )
-      )}
-
-      <section id="format" className="card reveal">
-        <CardHead
-          icon={<Layers size={18} />}
-          color="var(--mint)"
-          title="Format"
-          info="How the tournament runs: stages, group and bracket formats, and how teams advance."
-        />
-        <Suspense fallback={<div className="skeleton" style={{ height: 160 }} />}>
-          <TournamentFormat event={event} />
-        </Suspense>
-      </section>
-
       <section id="matches" className="stack reveal">
         <SectionHead
-          title={upcoming.length || !results.length ? "Up next" : "Results"}
-          sub={
-            upcoming.length
-              ? "With our win probability from ratings and any posted prices; each match page has the full read."
-              : results.length
-                ? "No matches left to play."
-                : undefined
-          }
+          title={left.length || !results.length ? "Up next" : "Results"}
+          sub={left.length > 0 && "With our win chance from ratings, lineups and past meetings. Each match page has the full read."}
         />
-        {upcoming.map((m) => (
-          <MatchRow key={m.id} m={m} />
-        ))}
-        {!matches.length && <Empty>{listed ? "No matches announced yet." : "VLR isn't sending this tournament's matches right now."}</Empty>}
-        {upcoming.length > 0 && results.length > 0 && <h3 className="day-label">Results</h3>}
-        {results.slice(0, 16).map((m) => (
-          <MatchRow key={m.id} m={m} />
-        ))}
+        {left.slice(0, SHOWN).map(row)}
+        <Rest n={left.length - SHOWN}>{left.slice(SHOWN).map(row)}</Rest>
+        {open.length > 0 && (
+          <Empty>
+            {open.length === 1 ? "One" : open.length} {left.length || results.length ? "more " : ""}
+            {open.length === 1 ? "match is" : "matches are"} planned from {shortDate(open[0].time)} on, and will show here once a team is known.
+          </Empty>
+        )}
+        {!matches.length && <Empty>No matches announced yet.</Empty>}
+        {left.length > 0 && results.length > 0 && <h3 className="day-label">Results</h3>}
+        {results.slice(0, SHOWN).map(row)}
+        <Rest n={results.length - SHOWN}>{results.slice(SHOWN).map(row)}</Rest>
       </section>
 
-      {event.prizes.length > 0 && <Prizes event={event} />}
-      {event.teams.length > 0 && <Teams event={event} bracket={stage ? null : bracket} />}
+      {grouped && <Standings stages={stages} />}
+      {stars.length > 0 && <Stars stars={stars} />}
+      {teams.length > 0 && <Teams teams={teams} />}
     </Page>
   );
 }

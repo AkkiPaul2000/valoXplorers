@@ -1,12 +1,8 @@
-import { absolute, pageMeta } from "@/lib/site";
-import { Link } from "@/components/widgets";
 import { notFound } from "next/navigation";
 import { ViewTransition } from "react";
-import { ArrowLeftRight, CircleDollarSign, FlaskConical, Map as MapIcon, ShieldQuestion, Sigma, Swords, Target, TrendingUp } from "lucide-react";
-import { ELITE, getAnalysis, getGameAssets, getMarketRecord, getPlayers, noAssets, soon } from "@/lib/data";
-import { bookName, margin } from "@/lib/betting";
-import { BettingDesk } from "@/components/Betting";
-import { CORE, ROLE_WEIGHTS, ROLES, WEIGHTS, playerEdge, sigmoid } from "@/lib/model";
+import { ArrowLeftRight, FlaskConical, ListOrdered, Map as MapIcon, RectangleEllipsis, ShieldQuestion, Sigma, Swords, Target, TrendingUp } from "lucide-react";
+import { getAnalysis, getGameAssets, getUpdated } from "@/lib/data";
+import { ROLE_WEIGHTS, ROLES, WEIGHTS, playerEdge, pts, sigmoid } from "@/lib/model";
 import Sim from "@/components/Sim";
 import VetoLab from "@/components/VetoLab";
 import Why from "@/components/Why";
@@ -15,33 +11,30 @@ import {
   CardHead,
   Crumbs,
   Empty,
+  Face,
   Form,
   Grade,
   JsonLd,
   Logo,
   MapArt,
-  Outage,
   Page,
-  Responsible,
   ROLE_META,
   RoleChip,
   STAT_LABELS,
   SubNav,
   TeamSide,
   TierBadge,
-  Face,
   eloLine,
   pct,
   roleStats,
   shortDate,
   signed,
 } from "@/components/ui";
-import { AutoRefresh, Countdown, EloChart, LocalTime, Moved, Odds } from "@/components/widgets";
+import { AutoRefresh, Countdown, EloChart, Link, LocalTime } from "@/components/widgets";
+import { COPY, LIVE_NOW, absolute, pageMeta } from "@/lib/site";
 
-export const revalidate = 120;
-export const generateStaticParams = async () => [];
-
-const teamsOf = (a) => [a.team1 ?? a.match.teams[0], a.team2 ?? a.match.teams[1]];
+const TBD = { name: "TBD", tag: "TBD" };
+const teamsOf = (a) => [a.team1 ?? a.match.teams[0] ?? TBD, a.team2 ?? a.match.teams[1] ?? TBD];
 const day = (t) => new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 
 // One sentence for search results and link previews, from the same numbers as the page.
@@ -49,22 +42,22 @@ function summary(a) {
   const { match, prediction: pr } = a;
   const [t1, t2] = teamsOf(a);
   const where = [match.event, match.series].filter(Boolean).join(", ");
-  const when = match.time ? day(match.time) : "";
-  if (match.state === "final" && match.score) {
-    return `${t1.name} ${match.score[0]}–${match.score[1]} ${t2.name}${where ? ` at ${where}` : ""}${when ? ` (${when})` : ""}: maps, role duels, form and head-to-head.`;
+  const when = day(match.time);
+  if (match.state === "final") {
+    return `${t1.name} ${match.score[0]}–${match.score[1]} ${t2.name} at ${where} (${when}): scoreboard, every round, role duels, form and head-to-head.`;
   }
-  if (!pr) return `${t1.name} vs ${t2.name}${where ? ` at ${where}` : ""}${when ? `, ${when}` : ""}: preview, form and head-to-head.`;
+  if (!pr) return `${t1.name} vs ${t2.name} at ${where}, ${when}: preview, form and head-to-head.`;
   const fav = pr.p >= 0.5 ? t1 : t2;
-  return `${t1.name} vs ${t2.name} prediction${where ? ` for ${where}` : ""}${when ? `, ${when}` : ""}: ${fav.name} ${pct(Math.max(pr.p, 1 - pr.p))} to win${a.decision.likely ? `, most likely ${scoreText(a.decision.likely, t1, t2)}` : ""}. Map veto, role duels and bookmaker odds compared.`;
+  return `${t1.name} vs ${t2.name} prediction for ${where}, ${when}: ${fav.name} ${pct(Math.max(pr.p, 1 - pr.p))} to win${a.decision.likely ? `, most likely ${scoreText(a.decision.likely, t1, t2)}` : ""}. Map veto, role duels, form and head-to-head.`;
 }
 
 export async function generateMetadata({ params }) {
   const { id } = await params;
-  const a = await getAnalysis(id).catch(() => undefined);
-  const [t1, t2] = a?.match ? teamsOf(a) : [];
-  if (!t1 || !t2) return pageMeta({ title: "Valorant match", description: "Pro Valorant match preview and prediction.", path: `/match/${id}`, noindex: !a });
+  const a = await getAnalysis(id);
+  if (!a) return pageMeta({ title: "Valorant match", description: "Pro Valorant match preview and prediction.", path: `/match/${id}`, noindex: true });
+  const [t1, t2] = teamsOf(a);
   return pageMeta({
-    title: `${t1.name} vs ${t2.name} ${a.match.state === "final" ? "result & stats" : "prediction & odds"}`,
+    title: `${t1.name} vs ${t2.name} ${a.match.state === "final" ? "result & stats" : "prediction & preview"}`,
     description: summary(a),
     path: `/match/${id}`,
     image: `/match/${id}/opengraph-image`,
@@ -83,18 +76,18 @@ function matchLd(a, id) {
     description: summary(a),
     sport: "Valorant",
     url: absolute(`/match/${id}`),
-    image: absolute(`/match/${id}/opengraph-image`),
-    ...(match.time && { startDate: new Date(match.time).toISOString() }),
+    image: absolute(COPY ? "/share.png" : `/match/${id}/opengraph-image`),
+    startDate: new Date(match.time).toISOString(),
     eventStatus: "https://schema.org/EventScheduled",
     eventAttendanceMode: "https://schema.org/OnlineEventAttendanceMode",
-    location: { "@type": "VirtualLocation", url: `https://www.vlr.gg/${id}` },
+    location: { "@type": "VirtualLocation", url: match.stream ?? absolute(`/match/${id}`) },
     competitor: teamsOf(a).map((t) => ({
       "@type": "SportsTeam",
       name: t.name,
       ...(t.logo && { logo: t.logo }),
       ...(t.id && { url: absolute(`/team/${t.id}`) }),
     })),
-    ...(match.event && { superEvent: { "@type": "SportsEvent", name: match.event, ...(match.eventId && { url: absolute(`/event/${match.eventId}`) }) } }),
+    superEvent: { "@type": "SportsEvent", name: match.event, url: absolute(`/event/${match.eventId}`) },
   };
 }
 
@@ -108,19 +101,7 @@ const topComp = (rec) => Object.values(rec?.comps ?? {}).sort((a, b) => b.n - a.
 export default async function MatchPage({ params }) {
   const { id } = await params;
   if (!/^\d+$/.test(id)) notFound();
-  const [a, players, assets, track] = await Promise.all([
-    getAnalysis(id).catch(() => undefined),
-    getPlayers().catch(() => []),
-    getGameAssets().catch(() => noAssets),
-    soon(getMarketRecord(), 500, null),
-  ]);
-  if (a === undefined) {
-    return (
-      <Page>
-        <Outage />
-      </Page>
-    );
-  }
+  const [a, assets] = await Promise.all([getAnalysis(id), getGameAssets()]);
   if (!a) notFound();
   const pr = a.prediction;
   const [t1, t2] = teamsOf(a);
@@ -131,40 +112,39 @@ export default async function MatchPage({ params }) {
         items={[
           ["Home", "/"],
           ["Matches", "/matches"],
-          ...(a.match.eventId ? [[a.match.event, `/event/${a.match.eventId}`]] : []),
-          [`${t1?.name ?? "TBD"} vs ${t2?.name ?? "TBD"}`, `/match/${id}`],
+          [a.match.event, `/event/${a.match.eventId}`],
+          [`${t1.name} vs ${t2.name}`, `/match/${id}`],
         ]}
       />
-      {t1 && t2 && <JsonLd data={matchLd(a, id)} />}
+      <JsonLd data={matchLd(a, id)} />
       <Hero a={a} />
       {pr ? (
         <>
           <SubNav
             label="Match sections"
             items={[
+              ...(a.match.games.length ? [["played", a.match.state === "final" ? "Scoreboard" : "The score"]] : []),
               ...(a.match.state === "final" ? [] : [["call", "The call"]]),
               ["why", "Why this number"],
-              ...(a.match.state === "upcoming" || a.match.closing?.length > 0 ? [["betting", "Betting"]] : []),
               ...(pr.score ? [] : [["veto", "Veto lab"]]),
               ["duels", "Role duels"],
               ["maps", "Maps"],
               ["form", "Form & H2H"],
             ]}
           />
+          {a.match.games.length > 0 && <Played a={a} />}
           {a.match.state !== "final" && <Call a={a} />}
           <div id="why" className="stack">
             <Factors a={a} />
             {a.match.state !== "final" && <StressTests a={a} />}
           </div>
-          {a.match.state === "upcoming" && <Desk a={a} track={track} />}
-          {a.match.state === "final" && a.match.closing?.length > 0 && <Closing a={a} />}
           {!pr.score && (
             <section id="veto" className="card reveal">
               <CardHead
                 icon={<FlaskConical size={18} />}
                 color="var(--orange)"
                 title="Veto lab"
-                info="Ban and pick maps in turn and watch the series odds react. Each map's odds come from the same model as the headline number. The steps you haven't played yet are the model's guess."
+                info="Ban and pick maps in turn and watch the win chance react. Each map's chance comes from the same model as the headline number. The steps you haven't played yet are the model's guess."
               />
               {pr.pool.length > 1 ? (
                 <VetoLab
@@ -183,20 +163,28 @@ export default async function MatchPage({ params }) {
             </section>
           )}
           <section id="duels" className="card reveal">
-            <Duels a={a} players={players} />
+            <Duels a={a} />
           </section>
           <section id="maps" className="card reveal">
             <Maps a={a} assets={assets} />
           </section>
+          <Sides a={a} />
           <div id="form" className="stack">
             <FormCard a={a} />
             <H2H a={a} />
           </div>
         </>
       ) : (
-        <section className="card">
-          <Empty>The odds, veto lab, role duels and maps appear once both teams are decided and on record.</Empty>
-        </section>
+        <>
+          {a.match.games.length > 0 && <Played a={a} />}
+          <section className="card">
+            <Empty>
+              {a.team1
+                ? "A best of two can end 1–1, and our model only knows winners, so there's no win chance here."
+                : "The win chance, veto lab, role duels and maps appear once both teams are decided."}
+            </Empty>
+          </section>
+        </>
       )}
     </Page>
   );
@@ -212,46 +200,38 @@ function Fact({ label, children }) {
   );
 }
 
-// Who wins, on one screen: the teams either side of the hundred dots, then the facts behind the number. A finished
-// match carries its score beside the logos and its maps in the strip.
-function Hero({ a }) {
+// Who wins, on one screen: the teams either side of the hundred dots, then the facts behind the number. Once it's on, the
+// score stands beside the logos and the maps in the strip.
+async function Hero({ a }) {
   const { match, prediction: pr } = a;
-  const [t1 = { name: "TBD" }, t2 = { name: "TBD" }] = teamsOf(a);
-  const top = pr?.scores[0];
-  const final = match.state === "final" && match.score;
-  const lead = final ? match.score[0] - match.score[1] : 0;
-  const winner = lead > 0 ? t1 : lead < 0 ? t2 : null; // a best-of-two can end level
-  const games = final ? (a.series1?.find((s) => s.id === match.id)?.games ?? []) : [];
+  const [t1, t2] = teamsOf(a);
+  const likely = pr?.scores.find((s) => s.score === a.decision.likely);
+  const final = match.state === "final";
+  const winner = [t1, t2][match.winner ?? 2];
   const checks = pr?.checks ?? {};
   const missing = [
-    [checks.rating, "Elo for both teams"],
-    [checks.lineups, "90-day stats for both lineups"],
+    [checks.rating, "a rating for both teams"],
+    [checks.lineups, "90-day numbers for both lineups"],
     [checks.maps, "8+ recent maps per team"],
-    [checks.market, "bookmaker odds"],
   ].flatMap(([ok, label]) => (ok ? [] : label));
   const side = (n, team, series) => ({ side: n, team, series, score: match.score?.[n - 1], lost: winner && winner !== team });
-  // Refresh about as often as our copy of the match changes: every minute when live, hourly days ahead.
-  const left = (match.time ?? Infinity) - Date.now();
-  const every = match.state === "live" ? 60 : left < 36e5 ? 120 : left < 864e5 ? 600 : 3600;
 
   return (
     <section className={`card mhero${pr ? " arena" : ""}`} style={pr && { "--p": pr.p * 100 }}>
       <div className="mhero-bar">
-        <Link href={match.eventId ? `/event/${match.eventId}` : "/events"} prefetch={false} className="row">
+        <Link href={`/event/${match.eventId}`} prefetch={false} className="row">
           <Logo src={match.eventIcon} size={24} />
           <span>
             <b>{match.event}</b> {match.series}
           </span>
         </Link>
         <h1 className="match-title">
-          {t1.name} <span>vs</span> {t2.name} <small>{match.state === "final" ? "Result & stats" : "Prediction & odds"}</small>
+          {t1.name} <span>vs</span> {t2.name}{" "}
+          <small>{final ? "Result & stats" : match.state === "live" ? "Live score & prediction" : "Prediction & preview"}</small>
         </h1>
         <span className="row wrapflex">
-          {match.time && <LocalTime ts={match.time} />}
-          <span className="row">
-            <span className="chip">Bo{match.bo}</span>
-            {match.patch && <span className="chip">{match.patch}</span>}
-          </span>
+          <LocalTime ts={match.time} />
+          <span className="chip">Bo{match.bo}</span>
         </span>
       </div>
       <div className="versus">
@@ -262,25 +242,32 @@ function Hero({ a }) {
       <dl className="facts">
         {match.state === "live" && (
           <Fact label="Right now">
-            <span className="live-dot" /> Live now
+            <span className="live-dot" /> {LIVE_NOW}{" "}
+            {match.stream && !COPY && (
+              <small>
+                <a href={match.stream} target="_blank" rel="noopener noreferrer" className="strong">
+                  Watch
+                </a>
+              </small>
+            )}
           </Fact>
         )}
-        {match.state === "upcoming" && match.time && (
+        {match.state === "upcoming" && (
           <Fact label="Starts in">
             <Countdown ts={match.time} />
           </Fact>
         )}
-        {final && (
+        {final && winner && (
           <Fact label="Result">
-            {winner ? `${winner.tag ?? winner.name} won ${Math.max(...match.score)}–${Math.min(...match.score)}` : `Draw, ${match.score.join("–")}`}
+            {winner.tag} won {Math.max(...match.score)}–{Math.min(...match.score)}
           </Fact>
         )}
-        {games.map((g) => (
-          <Fact key={g.map} label={g.map}>
-            <span className={g.rf > g.ra ? "t1" : "t2"}>{scoreText(`${g.rf}-${g.ra}`, t1, t2)}</span>
+        {match.games.map((g) => (
+          <Fact key={g.map} label={g.final ? g.map : `${g.map}, now`}>
+            <span className={g.score[0] === g.score[1] ? undefined : g.score[0] > g.score[1] ? "t1" : "t2"}>{scoreText(g.score.join("-"), t1, t2)}</span>
           </Fact>
         ))}
-        {pr && match.state !== "final" && (
+        {pr && !final && (
           <Fact label="The call">
             <Grade p={pr.p} />
           </Fact>
@@ -290,19 +277,9 @@ function Hero({ a }) {
             {(pr.before >= 0.5 ? t1 : t2).tag} {pct(Math.max(pr.before, 1 - pr.before))}
           </Fact>
         )}
-        {top && (
-          <Fact label="Most likely score">
-            {scoreText(top.score, t1, t2)} <small>{pct(top.prob)}</small>
-          </Fact>
-        )}
-        {pr?.market != null && !pr.score && (
-          <Fact label={`${t1.tag} to win`}>
-            {pct(pr.model)} <small>model</small> {pct(pr.market)} <small>market</small>
-            {pr.split && (
-              <small className="ink" style={{ "--c": "var(--orange)", display: "block" }}>
-                Model and market disagree
-              </small>
-            )}
+        {likely && !final && (
+          <Fact label="Likeliest win">
+            {scoreText(likely.score, t1, t2)} <small>{pct(likely.prob)}</small>
           </Fact>
         )}
         {pr && (
@@ -310,17 +287,16 @@ function Hero({ a }) {
             <span className="ink" style={{ "--c": pr.confidence === "High" ? "var(--win)" : pr.confidence === "Medium" ? "var(--yellow)" : "var(--loss)" }}>
               {pr.confidence}
             </span>
-            <small style={{ display: "block" }}>{missing.length ? `Missing: ${missing.join(", ")}` : "Elo, stats, maps and odds are in"}</small>
+            <small style={{ display: "block" }}>{missing.length ? `Missing: ${missing.join(", ")}` : "Ratings, lineups and maps are in"}</small>
           </Fact>
         )}
         {pr && <Fact label="Map veto">{pr.vetoKnown ? "Announced" : "Predicted"}</Fact>}
       </dl>
-      {match.state === "final" && pr && <span className="chip facts-note">Odds computed from today&apos;s data, after the result</span>}
-      {match.state !== "final" && (
+      {final && pr && <span className="chip facts-note">The chance is the one from before the match, worked out from what was known then</span>}
+      {!final && (
         <div className="facts-note">
           <div className="row wrapflex">
-            <AutoRefresh at={Date.now()} every={every} />
-            {pr && match.state === "upcoming" && <Moved id={match.id} p={pr.p} a={t1.tag} b={t2.tag} />}
+            <AutoRefresh at={await getUpdated()} />
           </div>
         </div>
       )}
@@ -328,94 +304,123 @@ function Hero({ a }) {
   );
 }
 
-// Bookmaker prices against our estimate, with stakes sized by Kelly and fair prices for other markets.
-function Desk({ a, track }) {
-  const { match, prediction: pr, team1: t1, team2: t2, record } = a;
-  const warnings = [
-    t1.rating >= ELITE &&
-      t2.rating >= ELITE &&
-      `Both teams are ${ELITE}+ Elo. In backtests the model calls ${record ? pct(record.elite.accuracy) : "little more than half"} of these, close to a coin flip.`,
-    pr.confidence === "Low" && "Low data confidence: some inputs are missing (listed at the top of the page).",
-    pr.split && "The model and the bookmakers pick different favourites.",
-    !match.books?.length && "No bookmaker prices on VLR yet. The fair prices below are the prices to beat when they appear.",
-    track?.ours.roi < 0 &&
-      `Our 3%+ edges lost ${pct(-track.ours.roi)} of their stakes over ${track.ours.bets} bets on the ${track.n} latest priced matches: lately the bookmakers have been the sharper forecaster.`,
-  ].filter(Boolean);
-  const margins = (match.books ?? []).map((b) => Math.round(margin(b.odds) * 100));
-  const [least, most] = [Math.min(...margins), Math.max(...margins)];
+// Every round of a map in order, on the line of the team that won it. The gaps are half-time and the start of overtime.
+const gaps = (i) => (i >= 12) + (i >= 24);
+function Rounds({ game, teams, cols }) {
+  const { map, score, rounds } = game;
+  const won = [0, 0];
   return (
-    <section id="betting" className="card reveal">
-      <CardHead
-        icon={<CircleDollarSign size={18} />}
-        color="var(--yellow)"
-        title="Betting desk"
-        info="Our estimate is the model pooled with the bookmakers' consensus, as in the headline. Expected return compares it with the best price on offer; stakes are a fraction of the Kelly stake, capped at 3% of your bankroll. Bankroll and stake size stay in this browser."
-      />
-      <BettingDesk
-        matchId={match.id}
-        event={match.event}
-        t1={{ tag: t1.tag, name: t1.name }}
-        t2={{ tag: t2.tag, name: t2.name }}
-        books={match.books ?? []}
-        p={pr.p}
-        model={pr.model}
-        market={pr.market}
-        scores={pr.scores}
-        bo={pr.bo}
-        warnings={warnings}
-      />
-      <div className="stack" style={{ gap: 8, marginTop: 20 }}>
-        <p className="tiny muted">
-          {record ? `The model calls ${pct(record.model.accuracy)} of winners on matches it never saw. ` : ""}
-          {track?.ours.roi >= 0 &&
-            `Our 3%+ edges returned ${signed(track.ours.roi * 100, 1)}% over ${track.ours.bets} bets on the ${track.n} latest priced matches. `}
-          Whether its edges beat bookmakers is measured on the <Link href="/betting">Betting page</Link>.
-          {margins.length > 0 &&
-            ` The ${margins.length === 1 ? "bookmaker here keeps" : "bookmakers here keep"} a ${least === most ? least : `${least}–${most}`}% margin, which any edge has to clear first.`}
-        </p>
-        <Responsible />
-      </div>
-    </section>
-  );
-}
-
-// After the match: the winner's pre-match price at each book, for checking a bet or the closing line.
-function Closing({ a }) {
-  const { closing } = a.match;
-  const best = closing.reduce((x, c) => (c.odds > x.odds ? c : x));
-  return (
-    <section id="betting" className="card reveal">
-      <CardHead icon={<CircleDollarSign size={18} />} color="var(--yellow)" title="Closing prices" />
-      <p className="small muted">
-        What the winner, {closing[0].team}, paid before the match. Best: <Odds value={best.odds} /> at {bookName(best.book)}.
-      </p>
-      <div className="prices">
-        {closing.map((c) => (
-          <div key={c.book} className="stat-tile">
-            <span className="row small strong">
-              {bookName(c.book)}
-              {c === best && (
-                <span className="chip" style={{ "--c": "var(--win)" }}>
-                  best
-                </span>
-              )}
-            </span>
-            <b>
-              <Odds value={c.odds} />
-            </b>
-            <span className="small muted">implies a {pct(1 / c.odds)} chance</span>
-          </div>
+    <li>
+      <b className="display">{map}</b>
+      <div
+        className="strip"
+        style={{ "--n": cols }}
+        role="img"
+        aria-label={`${map}: ${teams.map((t, i) => `${t.name} ${score[i]}, ${[...rounds].filter((r) => r === "AB"[i]).length} of them attacking`).join("; ")}`}
+      >
+        {teams.map((t, i) => (
+          <b key={t.id} className={`t${i + 1}`} style={{ gridArea: `${i + 1} / 1` }}>
+            {t.tag}
+          </b>
+        ))}
+        {[...rounds].map((r, i) => {
+          const side = /a/i.test(r) ? 0 : 1;
+          const defended = r === r.toLowerCase();
+          won[side] += 1;
+          return (
+            <i
+              key={i}
+              data-side={side + 1}
+              data-defended={defended ? "" : undefined}
+              style={{ gridArea: `${side + 1} / ${i + 2 + gaps(i)}` }}
+              title={`Round ${i + 1}: ${teams[side].tag} won ${defended ? "defending" : "attacking"}, ${won.join("–")}`}
+            />
+          );
+        })}
+        {score.map((n, i) => (
+          <b key={i} className="display" style={{ gridArea: `${i + 1} / -2` }}>
+            {n}
+          </b>
         ))}
       </div>
-      <p className="tiny muted">Implied chances include the bookmaker&apos;s margin, so they run a little high.</p>
-    </section>
+    </li>
   );
 }
 
-// The call: who to pick, how far to trust it, and the case both ways (see decide in lib/decision).
+// What has been played: every round of every map, and what each player did.
+function Played({ a }) {
+  const { match, team1: t1, team2: t2, board } = a;
+  const cols = Math.max(24, ...match.games.map((g) => g.rounds.length));
+  return (
+    <section id="played" className="card reveal">
+      <CardHead
+        icon={<RectangleEllipsis size={18} />}
+        color="var(--mint)"
+        title={match.state === "final" ? "Round by round" : "Round by round, so far"}
+        info="One dot per round, on the line of the team that won it. The gap is half-time, when they switch sides."
+      />
+      <ol className="rounds">
+        {match.games.map((g) => (
+          <Rounds key={g.map} game={g} teams={[t1, t2]} cols={cols + gaps(cols - 1)} />
+        ))}
+      </ol>
+      <p className="small muted rounds-key">
+        <i /> won attacking <i data-defended="" /> won defending
+      </p>
+      {match.unsure && <p className="small muted">GRID marks this match&apos;s data as not fully accurate, so single numbers can be off.</p>}
+      <div className="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Player</th>
+              <th>Agents</th>
+              <th className="num">Rating</th>
+              <th className="num">K–D–A</th>
+              {BOARD.map((key) => (
+                <th key={key} className="num">
+                  {STAT_LABELS[key][0]}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {board.map((p) => (
+              <tr key={p.id}>
+                <td>
+                  <Link href={`/player/${p.id}`} prefetch={false} className="row">
+                    <Logo src={p.teamLogo} size={20} alt={p.team} />
+                    <b className={`t${p.side + 1}`}>{p.name}</b>
+                  </Link>
+                </td>
+                <td>
+                  <span className="row" style={{ gap: 4 }}>
+                    {p.agents.map((ag) => (
+                      <Agent key={ag} name={ag} size={22} />
+                    ))}
+                  </span>
+                </td>
+                <td className="num strong">{p.rating?.toFixed(2) ?? "–"}</td>
+                <td className="num">
+                  {p.k}–{p.d}–{p.a}
+                </td>
+                {BOARD.map((key) => (
+                  <td key={key} className="num">
+                    {STAT_LABELS[key][1](p[key])}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+const BOARD = ["adr", "kas", "fkpr"];
+
+// The call: who's ahead, how far to trust it, and the case both ways (see decide in lib/decision).
 function Call({ a }) {
-  const { decision: d, prediction: pr, team1: t1, team2: t2 } = a;
-  const { like, price } = d;
+  const { decision: d, team1: t1, team2: t2 } = a;
   const points = (f) => (
     <li key={f.key} className="case">
       <span>
@@ -430,14 +435,14 @@ function Call({ a }) {
         icon={<Target size={18} />}
         color={sideColor(d.side)}
         title="The call"
-        info="The pick is the side with the better odds. Its grade comes from the win chance alone: strong from 70%, lean from 60%, a toss-up under that. Past calls are ones made the same way: with bookmaker prices if this match has them, else on ratings alone. Points show how far each factor moves the odds."
+        info="The favourite is the side with the better chance. Its grade comes from that alone: clear from 70%, slight from 60%, a toss-up under that. Points show how far each factor moves the chance."
       >
         <Grade p={d.p} />
       </CardHead>
       <div className="grid g2">
         <div className="stack" style={{ alignContent: "start" }}>
           <div>
-            <span className="tiny muted strong">{d.grade.key === "tossup" ? "Slight edge" : "Pick"}</span>
+            <span className="tiny muted strong">{d.grade.key === "tossup" ? "Slight edge" : "Favourite"}</span>
             <b className={`display t${d.side} big`} style={{ display: "block", fontSize: "2rem" }}>
               {d.team.name}
             </b>
@@ -449,44 +454,26 @@ function Call({ a }) {
               {d.likely && <small className="tiny muted">likeliest win {scoreText(d.likely, t1, t2)}</small>}
             </div>
             <div className="stat-tile">
-              <span className="tiny muted strong">Calls this firm</span>
-              <b>{like.n ? `${pct(like.rate)} right` : "—"}</b>
-              <small className="tiny muted">
-                {like.n
-                  ? `${like.won} of ${like.n} won; likely range ${pct(like.lo)}–${pct(like.hi)}`
-                  : !pr.checks.rating
-                    ? "only rated teams are graded"
-                    : pr.score
-                      ? "no record for mid-series odds"
-                      : a.graded
-                        ? "no past calls this firm"
-                        : "track record still loading"}
-              </small>
+              <span className="tiny muted strong">Rating gap</span>
+              <b>{t1.rating && t2.rating ? signed(d.team.rating - d.other.rating) : "—"}</b>
+              <small className="tiny muted">{t1.rating && t2.rating ? `${d.team.rating} against ${d.other.rating} Elo` : "a team without a rating"}</small>
             </div>
             {d.tests.length > 0 && (
               <div className="stat-tile">
                 <span className="tiny muted strong">What-ifs</span>
                 <b>
-                  {d.holds} of {d.tests.length}
+                  {d.tests.filter((t) => t.p >= 0.5).length} of {d.tests.length}
                 </b>
                 <small className="tiny muted">still favour {d.team.tag}</small>
               </div>
             )}
-            <div className="stat-tile">
-              <span className="tiny muted strong">Fair price</span>
-              <b>
-                <Odds value={price.fair} />
-              </b>
-              <small className="tiny muted">
-                {price.best ? (
-                  <>
-                    best on offer <Odds value={price.best.odds} /> at {bookName(price.best.book)}
-                  </>
-                ) : (
-                  `no ${a.match.state === "live" ? "live" : "bookmaker"} prices`
-                )}
-              </small>
-            </div>
+            {d.nextMap && (
+              <div className="stat-tile">
+                <span className="tiny muted strong">If they lose map {d.nextMap.n}</span>
+                <b>{pct(d.nextMap.lose)}</b>
+                <small className="tiny muted">{pct(d.nextMap.win)} if they win it</small>
+              </div>
+            )}
           </div>
         </div>
         <div className="stack" style={{ gap: 16 }}>
@@ -511,29 +498,20 @@ function Call({ a }) {
   );
 }
 
-// The pick's win chance if one thing were different. Bars start at 50%: right of it the pick still holds.
+// The favourite's win chance if one thing were different. Bars start at 50%: right of it, it's still the favourite.
 function StressTests({ a }) {
   const { decision: d, team1: t1, team2: t2 } = a;
-  const rows = [
-    ...d.tests,
-    ...(d.nextMap
-      ? [
-          { label: `${d.team.tag} win map ${d.nextMap.n}`, p: d.nextMap.win },
-          { label: `${d.team.tag} lose map ${d.nextMap.n}`, p: d.nextMap.lose },
-        ]
-      : []),
-  ];
-  if (!rows.length) return null;
+  if (!d.tests.length) return null;
   return (
     <section className="card reveal">
       <CardHead
         icon={<ShieldQuestion size={18} />}
         color="var(--yellow)"
         title="What if…"
-        info="Each row changes one thing and recomputes the odds. A pick that survives most rows rests on several signals; one that flips depends on a single one."
+        info="Each row changes one thing and works the chance out again. A favourite that survives most rows rests on several signals; one that flips depends on a single one."
       />
       <div className="why-row why-head">
-        <p className="small muted">Each row changes one thing and works the odds out again.</p>
+        <p className="small muted">Each row changes one thing and works the chance out again.</p>
         <div className="why-ends">
           <b className="t1">◀ {t1.name}</b>
           <span>75%</span>
@@ -544,7 +522,7 @@ function StressTests({ a }) {
         <span className="why-now muted">Change</span>
       </div>
       <ol className="tests">
-        {rows.map((r) => {
+        {d.tests.map((r) => {
           const p = d.side === 1 ? r.p : 1 - r.p; // team 1's chance
           const side = Math.abs(p - 0.5) < 0.005 ? 0 : p > 0.5 ? 1 : 2;
           const chance = side ? `${(side === 1 ? t1 : t2).tag} ${pct(Math.max(p, 1 - p))}` : "50–50";
@@ -564,9 +542,8 @@ function StressTests({ a }) {
 }
 
 function Factors({ a }) {
-  const { prediction: pr, team1: t1, team2: t2, record } = a;
-  const core = record?.core ?? CORE;
-  const info = `Starts at 50–50; each factor moves the odds in turn. Rating: VLR Elo rescaled by the backtest (×${core.a}), plus an edge for a team in its region's top 10, or from 1800 Elo up, over one that's neither. Roles: ${WEIGHTS.players} log-odds per σ. Head-to-head: last 12 months, shrunk. Maps: exact series maths, once the real veto is out. Market: ${pct(WEIGHTS.market)} log-odds pool with the margin-free bookmaker consensus, or the consensus alone if VLR hasn't rated a team.`;
+  const { prediction: pr, team1: t1, team2: t2 } = a;
+  const info = `Starts at 50–50; each factor moves the chance in turn. Rating: the standard Elo formula. Roles: about ${pts(WEIGHTS.players)} points per σ. Head-to-head: the last 12 months, shrunk. Maps: exact series maths, once the real veto is out. Score: the maps won and the rounds on the one being played.`;
   return (
     <section className="card reveal">
       <CardHead icon={<Sigma size={18} />} title="Why this number" info={info} />
@@ -598,8 +575,8 @@ const FULL_PULL = 1.5; // σ between two role scores that takes the knot to the 
 const gapOf = ({ a, b }) => (a?.roleZ != null && b?.roleZ != null ? a.roleZ - b.roleZ : null);
 const duelSide = (gap) => (Math.abs(gap) < 0.15 ? 0 : gap > 0 ? 1 : 2);
 
-function Duels({ a, players }) {
-  const { prediction: pr, team1: t1, team2: t2 } = a;
+function Duels({ a }) {
+  const { prediction: pr, team1: t1, team2: t2, peers } = a;
   const gaps = pr.pairs.map(gapOf).filter((g) => g != null);
   const won = (side) => gaps.filter((g) => duelSide(g) === side).length;
   const edge = playerEdge(pr.pairs);
@@ -611,7 +588,7 @@ function Duels({ a, players }) {
         icon={<Swords size={18} />}
         color="var(--orange)"
         title="Role duels"
-        info="Players are paired by role, best against best. The role score weighs each stat for what the role is for: duelists on first kills, initiators on assists and KAST, controllers on staying alive, sentinels on not dying first. σ is one standard deviation of that score among every pro of the role over 90 days."
+        info="Players are paired by role, best against best. The role score weighs each stat for what the role is for: duelists on first kills, initiators on assists, controllers on having a part in every round, sentinels on staying alive. σ is one standard deviation of that score among every pro of the role over 90 days."
       />
       {pr.pairs.length ? (
         <>
@@ -632,7 +609,7 @@ function Duels({ a, players }) {
             </>
           )}
           {pr.pairs.map((pair, i) => (
-            <Duel key={i} pair={pair} peers={ROLES.includes(pair.role) ? players.filter((p) => p.role === pair.role) : players} />
+            <Duel key={i} pair={pair} peers={ROLES.includes(pair.role) ? peers.filter((p) => p.role === pair.role) : peers} />
           ))}
           {sum && (
             <div className="duel duel-sum">
@@ -664,17 +641,17 @@ function DuelPlayer({ p, side }) {
     <Link href={`/player/${p.id}`} prefetch={false} className="duel-player">
       <span className="avatar" style={{ "--c": sideColor(side) }}>
         <ViewTransition name={`player-${p.id}`} share="morph" default="none">
-          <Face photo={p.photo} agent={p.agents?.[0]?.agent} size={64} />
+          <Face agent={p.agents[0]?.agent} name={p.name} size={64} />
         </ViewTransition>
       </span>
       <span>
         <b className="display ellipsis">{p.name}</b>
         <span className="row">
-          {p.agents?.slice(0, 3).map((ag) => (
+          {p.agents.slice(0, 3).map((ag) => (
             <Agent key={ag.agent} name={ag.agent} size={22} title={`${ag.agent} · ${ag.pct}%`} />
           ))}
         </span>
-        {p.rating != null && p.rolePct != null && (
+        {p.rolePct != null && (
           <span className="row small" title={`Role score, a percentile among ${p.role === "Flex" ? "all pros" : `${p.role.toLowerCase()}s`}`}>
             <b className="ink" style={{ "--c": ROLE_META[p.role]?.color }}>
               {p.rolePct}
@@ -693,11 +670,9 @@ function Duel({ pair, peers }) {
   const side = duelSide(gap);
   const size = Math.abs(gap);
   const verdict = side ? `${(side === 1 ? a : b).name} has a ${size < 0.5 ? "slight" : size < 1 ? "clear" : "big"} edge` : "Even";
-  const keys = ROLES.includes(role) ? roleStats(role) : ["rating", "acs", "kast", "adr", "kpr"];
   const percentile = (key, v) => {
-    if (v == null) return null;
     const flip = (ROLE_WEIGHTS[role]?.[key] ?? 1) < 0;
-    const xs = peers.map((p) => p[key]).filter((x) => x != null);
+    const xs = peers.map((p) => p[key]);
     return Math.round((100 * (xs.filter((x) => (flip ? x > v : x < v)).length + xs.filter((x) => x === v).length / 2)) / (xs.length || 1));
   };
   return (
@@ -715,15 +690,15 @@ function Duel({ pair, peers }) {
         )}
         {a?.rating != null && b?.rating != null && (
           <div className="duel-stats">
-            {keys.map((key) => {
+            {roleStats(role).map((key) => {
               const [name, format] = STAT_LABELS[key];
               const [pa, pb] = [percentile(key, a[key]), percentile(key, b[key])];
               return (
                 <div
                   key={key}
-                  style={{ "--a": pa ?? 0, "--b": pb ?? 0 }}
-                  data-best={pa == null || pb == null || pa === pb ? undefined : pa > pb ? 1 : 2}
-                  title={`${name}, percentile within the role: ${pa ?? "no number"} vs ${pb ?? "no number"}`}
+                  style={{ "--a": pa, "--b": pb }}
+                  data-best={pa === pb ? undefined : pa > pb ? 1 : 2}
+                  title={`${name}, percentile within the role: ${pa} vs ${pb}`}
                 >
                   <span>{format(a[key])}</span>
                   <em>{name}</em>
@@ -740,9 +715,9 @@ function Duel({ pair, peers }) {
   );
 }
 
-// One team on one map: its record, the rounds it won, what the model counts them as (share: pulled toward the team's
+// One team on one map: its record, the rounds it won, what the model counts them as (share: pulled toward usual, the team's
 // average) and the composition it leans on there.
-function MapSide({ rec, share }) {
+function MapSide({ rec, share, usual }) {
   if (!rec) return <div className="map-side small muted">not played lately</div>;
   const rounds = rec.rf + rec.ra;
   return (
@@ -753,7 +728,9 @@ function MapSide({ rec, share }) {
         </b>{" "}
         <span className="small muted">{pct(rec.rf / (rounds || 1))} of rounds</span>
       </span>
-      <span className="tiny dim">counts as {pct(share)}</span>
+      <span className="tiny dim">
+        counts as {pct(share)}, usually {pct(usual)}
+      </span>
       <span className="row">
         {topComp(rec)?.agents.map((ag) => (
           <Agent key={ag} name={ag} size={22} />
@@ -780,7 +757,7 @@ function Maps({ a, assets }) {
         <>
           <div className="maprow maprow-head">
             <p className="small muted">
-              Last 120 days, from {t1.tag}&apos;s best map to {t2.tag}&apos;s.
+              Last 120 days, from {t1.tag}&apos;s best map to {t2.tag}&apos;s. The line compares how far each team is above or below its usual share.
             </p>
             <div className="pull-ends">
               <b className="t1">◀ {t1.name}</b>
@@ -808,11 +785,11 @@ function Maps({ a, assets }) {
                       )}
                       <h4 className="display">{m.map}</h4>
                     </div>
-                    <MapSide rec={m.r1} share={m.s1} />
+                    <MapSide rec={m.r1} share={m.s1} usual={pr.rec1.share} />
                     <Pull x={edge / FULL_EDGE} side={side} label={`${m.map}: ${worth}`}>
                       {worth}
                     </Pull>
-                    <MapSide rec={m.r2} share={m.s2} />
+                    <MapSide rec={m.r2} share={m.s2} usual={pr.rec2.share} />
                   </li>
                 );
               })}
@@ -825,21 +802,70 @@ function Maps({ a, assets }) {
   );
 }
 
+// Which side of the map each team wins its rounds on, over the same maps.
+function Sides({ a }) {
+  const { prediction: pr, team1: t1, team2: t2 } = a;
+  const rows = [
+    ["Attacking", "aw", "al"],
+    ["Defending", "dw", "dl"],
+    ["Pistol rounds", "pw", "pl"],
+  ].map(([label, won, lost]) => ({ label, shares: [pr.rec1.sides, pr.rec2.sides].map((s) => s[won] / (s[won] + s[lost])) }));
+  if (!rows.every((r) => r.shares.every(Number.isFinite))) return null;
+  return (
+    <section className="card reveal">
+      <CardHead
+        icon={<ListOrdered size={18} />}
+        color="var(--violet)"
+        title="Attack and defence"
+        info="The share of rounds each team won on either side of the map in the last 120 days, and of the first round in each half, where both start with pistols. For reading only: the model goes by all rounds together."
+      />
+      <div className="why-row why-head">
+        <p className="small muted">Share of rounds won in the last 120 days.</p>
+        <div className="why-ends">
+          <b className="t1">◀ {t1.name}</b>
+          <span />
+          <span>even</span>
+          <span />
+          <b className="t2">{t2.name} ▶</b>
+        </div>
+        <span className="why-now muted">Share</span>
+      </div>
+      <ol className="tests">
+        {rows.map(({ label, shares: [x, y] }) => {
+          const gap = Math.round(x * 100) - Math.round(y * 100);
+          const side = gap > 0 ? 1 : gap < 0 ? 2 : 0;
+          const words = side ? `+${Math.abs(gap)} ${(side === 1 ? t1 : t2).tag}` : "even";
+          return (
+            <li key={label} className="why-row">
+              <b className="small">{label}</b>
+              <Pull x={gap / FULL_SHARE} side={side} label={`${label}: ${pct(x)} to ${pct(y)}`}>
+                {words}
+              </Pull>
+              <span className="why-now">
+                {pct(x)}–{pct(y)}
+              </span>
+            </li>
+          );
+        })}
+      </ol>
+    </section>
+  );
+}
+const FULL_SHARE = 20; // points between two shares that take the knot to the end of the line
+
 function FormCard({ a }) {
   const sides = [
     { team: a.team1, list: a.series1.slice(0, 10), color: "var(--t1)" },
     { team: a.team2, list: a.series2.slice(0, 10), color: "var(--t2)" },
   ];
-  // A new lineup's first matches have no Elo on VLR.
-  const rated = (team) => team.history.filter((h) => h.rating).slice(-40);
-  const series = sides.map(({ team, color }) => eloLine({ ...team, history: rated(team) }, color)).filter((s) => s.points.length > 1);
+  const series = sides.map(({ team, color }) => eloLine(team, color)).filter((s) => s.points.length > 1);
   return (
     <section className="card reveal">
       <CardHead
         icon={<TrendingUp size={18} />}
         color="var(--mint)"
         title="Form & Elo"
-        info="Both teams' VLR Elo over their last 40 rated matches. Slide along the chart to compare at any date."
+        info="Both teams' Elo after every match we have of them, up to two years back. Slide along the chart to compare at any date."
       />
       <div className="recent">
         {series.length ? <EloChart series={series} height={240} /> : <Empty>No rated matches yet.</Empty>}
@@ -848,14 +874,7 @@ function FormCard({ a }) {
             <b className="ink">{team.name}</b>
             {team.rating ? (
               <p className="small muted">
-                <b className="display">{team.rating}</b> Elo,{" "}
-                {team.seen ? (
-                  "the last one seen"
-                ) : (
-                  <>
-                    <b className={team.momentum >= 0 ? "win" : "loss"}>{signed(team.momentum)}</b> over the last 5
-                  </>
-                )}
+                <b className="display">{team.rating}</b> Elo, <b className={team.momentum >= 0 ? "win" : "loss"}>{signed(team.momentum)}</b> over the last 5
               </p>
             ) : (
               <p className="small muted">Unrated</p>
@@ -874,8 +893,7 @@ function FormCard({ a }) {
 const FULL_MARGIN = 7; // maps; a 3–0, the widest win, stops halfway so its score fits beside it on a phone too
 
 function H2H({ a }) {
-  const { match, team1: t1, team2: t2, meetings } = a;
-  const list = match.h2h.filter((m) => m.s1 != null && m.s2 != null);
+  const { team1: t1, team2: t2, h2h: list, meetings } = a;
   const counts = (m) => meetings.includes(m); // the last 12 months, the only ones the model uses
   const n = list.filter(counts).length;
   const swing = a.prediction.factors.find((f) => f.key === "h2h")?.swing ?? 0;
@@ -885,18 +903,18 @@ function H2H({ a }) {
         icon={<ArrowLeftRight size={18} />}
         color="var(--orange)"
         title="Head-to-head"
-        info="Every meeting VLR lists. Only the last 12 months feed the model, shrunk toward even."
+        info="Every meeting in the last two years. Only the last 12 months feed the model, shrunk toward even."
       />
       {list.length ? (
         <div className="h2h">
           <div className="h2h-top">
             <div className="match-tally">
               <span>
-                <b className="t1 big">{list.filter((m) => m.s1 > m.s2).length}</b> {t1.tag}
+                <b className="t1 big">{list.filter((m) => m.win).length}</b> {t1.tag}
               </span>
               <span className="small muted">{list.length === 1 ? "1 meeting" : `${list.length} meetings`}</span>
               <span>
-                {t2.tag} <b className="t2 big">{list.filter((m) => m.s1 < m.s2).length}</b>
+                {t2.tag} <b className="t2 big">{list.filter((m) => !m.win).length}</b>
               </span>
             </div>
             <p className="small muted">
@@ -916,9 +934,8 @@ function H2H({ a }) {
             </div>
             <ol>
               {list.map((m) => {
-                const margin = m.s1 - m.s2;
-                const score = margin ? scoreText(`${m.s1}-${m.s2}`, t1, t2) : `${m.s1}–${m.s2}`;
-                const games = a.series1.find((x) => x.id === m.id)?.games ?? [];
+                const margin = m.rf - m.ra;
+                const score = scoreText(`${m.rf}-${m.ra}`, t1, t2);
                 return (
                   <li key={m.id} data-old={counts(m) ? undefined : ""}>
                     <Link href={`/match/${m.id}`} prefetch={false}>
@@ -928,14 +945,14 @@ function H2H({ a }) {
                       <span className="small">
                         <b>{m.event}</b>
                         <small>
-                          {games.map((g) => (
+                          {m.games.map((g) => (
                             <span key={g.map}>
                               {g.map} {g.rf}–{g.ra}
                             </span>
                           ))}
                         </small>
                       </span>
-                      <Pull x={margin / FULL_MARGIN} side={margin > 0 ? 1 : margin < 0 ? 2 : 0} label={score}>
+                      <Pull x={margin / FULL_MARGIN} side={margin > 0 ? 1 : 2} label={score}>
                         {score}
                       </Pull>
                     </Link>

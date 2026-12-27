@@ -1,8 +1,8 @@
-import { Link } from "@/components/widgets";
 import { notFound } from "next/navigation";
 import { Map as MapIcon, Swords, TrendingUp, Users } from "lucide-react";
-import { getGameAssets, getPlayers, getTeam, getTeamMatches, noAssets, recentGames, toCard } from "@/lib/data";
-import { mapRecords, momentum } from "@/lib/model";
+import { getGameAssets, getTeam, getTeamMatches, toCard } from "@/lib/data";
+import { mapRecords } from "@/lib/model";
+import { recentGames } from "@/lib/stats";
 import {
   Agent,
   CardHead,
@@ -12,8 +12,8 @@ import {
   JsonLd,
   Logo,
   MapArt,
+  Meter,
   Orb,
-  Outage,
   Page,
   PlayerCard,
   SectionHead,
@@ -23,13 +23,10 @@ import {
   shortDate,
   signed,
 } from "@/components/ui";
+import { CountUp, EloChart, Link, Tilt } from "@/components/widgets";
 import { absolute, pageMeta } from "@/lib/site";
-import { CountUp, EloChart, Tilt } from "@/components/widgets";
 
 const MOST_MAPS = 40; // recentGames stops there
-
-export const revalidate = 1800;
-export const generateStaticParams = async () => [];
 
 const summary = (t) => {
   const names = t.players.map((p) => p.name).join(", ");
@@ -38,7 +35,7 @@ const summary = (t) => {
 
 export async function generateMetadata({ params }) {
   const { id } = await params;
-  const team = await getTeam(id).catch(() => undefined);
+  const team = await getTeam(id);
   if (!team) return pageMeta({ title: "Valorant team", description: "Valorant team roster, results and stats.", path: `/team/${id}`, noindex: true });
   return pageMeta({
     title: `${team.name} Valorant roster, stats & results`,
@@ -51,36 +48,16 @@ export async function generateMetadata({ params }) {
 export default async function TeamPage({ params }) {
   const { id } = await params;
   if (!/^\d+$/.test(id)) notFound();
-  const [team, listed, players, assets] = await Promise.all([
-    getTeam(id).catch(() => undefined),
-    getTeamMatches(id).catch(() => null),
-    getPlayers().catch(() => []),
-    getGameAssets().catch(() => noAssets),
-  ]);
-  if (team === undefined) {
-    return (
-      <Page>
-        <Outage />
-      </Page>
-    );
-  }
+  const [team, series, assets] = await Promise.all([getTeam(id), getTeamMatches(id), getGameAssets()]);
   if (!team) notFound();
 
-  const series = listed ?? [];
-  const silent = !listed && <Empty>VLR isn&apos;t sending this team&apos;s matches right now.</Empty>;
-  const byId = new Map(players.map((p) => [p.id, p]));
-  const roster = team.players.map((p) =>
-    toCard({ role: "Unknown", agents: [], ...byId.get(p.id), id: p.id, name: p.name, team: team.tag, photo: p.photo }, assets, {
-      [p.id]: { teamName: team.name, teamLogo: team.logo },
-    }),
-  );
-  const games = recentGames(series.map((s) => ({ games: s.games.map((g) => ({ ...g, matchId: s.id, opponent: s.opponent })) })));
-  const maps = Object.values(mapRecords(games).maps).sort((a, b) => b.w + b.l - (a.w + a.l));
-  const mom = momentum(team.history);
-  const rated = team.history.filter((h) => h.rating); // a new lineup's first matches have no Elo on VLR
-  const elo = eloLine({ ...team, history: rated }, "var(--t1)");
+  const roster = team.players.map((p) => toCard(p, assets));
+  const games = recentGames(series.map((s) => ({ ...s, games: s.games.map((g) => ({ ...g, matchId: s.id, opponent: s.opponent })) })));
+  const record = mapRecords(games);
+  const maps = Object.values(record.maps).sort((a, b) => b.w + b.l - (a.w + a.l));
+  const rated = team.history;
   // The matches that shaped the rating: where it peaked, and what moved it most.
-  const after = (h) => elo.points[rated.indexOf(h)].v;
+  const after = (h) => h.rating + h.delta;
   const most = (score) => rated.reduce((a, b) => (score(b) > score(a) ? b : a), rated[0]);
   const moments =
     rated.length > 1 &&
@@ -90,7 +67,7 @@ export default async function TeamPage({ params }) {
       ["Biggest drop", most((h) => -h.delta), (h) => h.delta < 0 && signed(h.delta)],
     ].filter(([, h, value]) => value(h));
   const last10 = series.slice(0, 10);
-  const record = Object.groupBy(last10, (s) => resultOf(s)[1]);
+  const won = last10.filter((s) => s.win).length;
 
   return (
     <Page>
@@ -111,15 +88,14 @@ export default async function TeamPage({ params }) {
           sport: "Valorant",
           url: absolute(`/team/${id}`),
           ...(team.logo && { logo: team.logo }),
-          ...(team.country && { location: { "@type": "Place", name: team.country } }),
           athlete: team.players.map((p) => ({ "@type": "Person", name: p.name, url: absolute(`/player/${p.id}`) })),
         }}
       />
       <section className="card mhero thero">
         <div className="row wrapflex" style={{ gap: 24 }}>
           <Orb src={team.logo} size={124} alt={`${team.name} logo`} name={team.name} />
-          <div className="stack grow" style={{ gap: 8, minWidth: 220 }}>
-            <span className="eyebrow">{team.country}</span>
+          <div className="stack grow" style={{ gap: 8, minWidth: "min-content" }}>
+            <span className="eyebrow">{team.region}</span>
             <h1>
               {team.name}
               {team.tag !== team.name && (
@@ -137,23 +113,16 @@ export default async function TeamPage({ params }) {
               <b>{team.rank ? <CountUp to={team.rank} prefix="#" /> : "—"}</b>
             </div>
             <div className="stat-tile">
-              <span className="tiny muted strong">VLR Elo</span>
+              <span className="tiny muted strong">Elo</span>
               <b className="hl">{team.rating || "—"}</b>
             </div>
             <div className="stat-tile">
               <span className="tiny muted strong">Elo, last 5</span>
-              <b className={mom > 0 ? "win" : mom < 0 ? "loss" : undefined}>{rated.length ? signed(mom) : "—"}</b>
+              <b className={team.momentum > 0 ? "win" : team.momentum < 0 ? "loss" : undefined}>{rated.length ? signed(team.momentum) : "—"}</b>
             </div>
             <div className="stat-tile">
               <span className="tiny muted strong">Last {last10.length || 10} series</span>
-              <b>
-                {last10.length
-                  ? [record.win, record.draw, record.loss]
-                      .filter((list, i) => list || i !== 1)
-                      .map((list) => list?.length ?? 0)
-                      .join("–")
-                  : "—"}
-              </b>
+              <b>{last10.length ? `${won}–${last10.length - won}` : "—"}</b>
             </div>
           </div>
         </div>
@@ -163,7 +132,12 @@ export default async function TeamPage({ params }) {
         <SectionHead
           icon={<Users size={18} />}
           title="The lineup"
-          sub={team.staff.length ? `Staff: ${team.staff.map((s) => `${s.name} (${s.role})`).join(" · ")}` : undefined}
+          sub={
+            roster.length > 0 &&
+            (team.together >= series.length
+              ? "The five who played their last map, the same as in every match we have."
+              : `The five who played their last map. ${team.together === 1 ? "That was their first match together." : `They have played the last ${team.together} matches together.`}`)
+          }
         />
         {roster.length ? (
           <div className="pcards">
@@ -174,7 +148,7 @@ export default async function TeamPage({ params }) {
             ))}
           </div>
         ) : (
-          <Empty>VLR lists no players for this team at the moment.</Empty>
+          <Empty>No lineup on record yet.</Empty>
         )}
       </section>
 
@@ -183,11 +157,11 @@ export default async function TeamPage({ params }) {
           icon={<TrendingUp size={18} />}
           color="var(--mint)"
           title="Elo journey"
-          info="VLR's rating after every rated match for this roster core. Slide along the chart for each result."
+          info="Our rating after every match in the last two years. Slide along the chart for each result."
         />
         {moments ? (
           <div className="split">
-            <EloChart series={[elo]} />
+            <EloChart series={[eloLine(team, "var(--t1)")]} />
             <div className="moments">
               {moments.map(([label, h, value]) => (
                 <Link key={label} href={`/match/${h.matchId}`} prefetch={false} className="list-row">
@@ -210,6 +184,8 @@ export default async function TeamPage({ params }) {
         )}
       </section>
 
+      {games.length > 0 && <Rounds sides={record.sides} n={games.length} />}
+
       <div className="split" style={{ alignItems: "start" }}>
         <section className="stack reveal">
           <SectionHead
@@ -217,7 +193,7 @@ export default async function TeamPage({ params }) {
             title="Where they win"
             sub={
               games.length > 1
-                ? `${games.length === MOST_MAPS ? `The latest ${MOST_MAPS} maps` : `${games.length} maps in the last 120 days`}, a dot each, newest first, with the lineup they used most.`
+                ? `${games.length === MOST_MAPS ? `The latest ${MOST_MAPS} maps` : `${games.length} maps in the last 120 days`}, a dot each, newest first, with the agents they used most.`
                 : games.length === 1 && "One map in the last 120 days."
             }
           />
@@ -236,7 +212,9 @@ export default async function TeamPage({ params }) {
                       </span>
                     </div>
                     <Form series={games.filter((g) => g.map === m.map)} n={games.length} />
-                    <span className="tiny muted">{pct(m.rf / (m.rf + m.ra))} of rounds won</span>
+                    <span className="tiny muted">
+                      {pct(m.rf / (m.rf + m.ra))} of rounds won: {share(m.sides.aw, m.sides.al)} attacking, {share(m.sides.dw, m.sides.dl)} defending
+                    </span>
                     {comp && (
                       <span className="row" style={{ gap: 4 }}>
                         {comp.agents.map((ag) => (
@@ -252,35 +230,73 @@ export default async function TeamPage({ params }) {
               })}
             </div>
           ) : (
-            silent || <Empty>No maps in the last 120 days.</Empty>
+            <Empty>No maps in the last 120 days.</Empty>
           )}
         </section>
 
         <section className="stack reveal">
           <SectionHead icon={<Swords size={18} />} title="Recent series" sub="Newest first, with the score of every map." />
           <div className="card">
-            {series.length
-              ? series.slice(0, 15).map((s) => (
-                  <Link key={s.id} href={`/match/${s.id}`} prefetch={false} className="list-row">
-                    <b className={`display ${resultOf(s)[1]}`} style={{ width: 36 }}>
-                      {s.rf}–{s.ra}
-                    </b>
-                    <Logo src={s.oppLogo} size={26} />
-                    <span className="grow">
-                      <span className="row between">
-                        <b className="ellipsis">{s.opponent}</b>
-                        <span className="tiny dim" style={{ flexShrink: 0 }}>
-                          {shortDate(s.date)}
-                        </span>
+            {series.length ? (
+              series.slice(0, 15).map((s) => (
+                <Link key={s.id} href={`/match/${s.id}`} prefetch={false} className="list-row">
+                  <b className={`display ${resultOf(s)[1]}`} style={{ width: 36 }}>
+                    {s.rf}–{s.ra}
+                  </b>
+                  <Logo src={s.oppLogo} size={26} />
+                  <span className="grow">
+                    <span className="row between">
+                      <b className="ellipsis">{s.opponent}</b>
+                      <span className="tiny dim" style={{ flexShrink: 0 }}>
+                        {shortDate(s.date)}
                       </span>
-                      <span className="tiny dim clamp2">{s.games.map((g) => `${g.map} ${g.rf}–${g.ra}`).join(" · ") || s.event}</span>
                     </span>
-                  </Link>
-                ))
-              : silent || <Empty>No completed series on record.</Empty>}
+                    <span className="tiny dim clamp2">{s.games.map((g) => `${g.map} ${g.rf}–${g.ra}`).join(" · ") || s.event}</span>
+                  </span>
+                </Link>
+              ))
+            ) : (
+              <Empty>No completed series on record.</Empty>
+            )}
           </div>
         </section>
       </div>
     </Page>
+  );
+}
+
+const share = (won, lost) => (won + lost ? pct(won / (won + lost)) : "–");
+
+// Where the rounds come from: attack, defence and the two pistol rounds of each map.
+function Rounds({ sides: s, n }) {
+  const tiles = [
+    ["Attacking", s.aw, s.al],
+    ["Defending", s.dw, s.dl],
+    ["Pistol rounds", s.pw, s.pl],
+  ];
+  return (
+    <section className="card reveal">
+      <CardHead
+        icon={<Swords size={18} />}
+        color="var(--orange)"
+        title="Round by round"
+        info="Rounds won on each side of the map, and the first round of each half, where both teams start with pistols."
+      />
+      <div className="grid g3">
+        {tiles.map(([label, won, lost]) => (
+          <div key={label} className="stat-tile">
+            <span className="tiny muted strong">{label}</span>
+            <b>{share(won, lost)}</b>
+            <Meter value={(100 * won) / (won + lost || 1)} color="var(--t1)" />
+            <span className="tiny dim">
+              {won} won, {lost} lost
+            </span>
+          </div>
+        ))}
+      </div>
+      <p className="small muted" style={{ marginTop: 12 }}>
+        From {n === 1 ? "one map" : `${n} maps`} in the last 120 days.
+      </p>
+    </section>
   );
 }

@@ -1,22 +1,23 @@
-import { Link } from "@/components/widgets";
 import { CalendarRange } from "lucide-react";
-import { pageMeta } from "@/lib/site";
-import { getEvents, safe } from "@/lib/data";
+import { getEvents } from "@/lib/data";
 import { season } from "@/lib/season";
+import { Outage } from "@/components/live";
 import Season from "@/components/Season";
-import { CardHead, EventCard, Page, SectionHead, STATUS, Outage } from "@/components/ui";
+import { CardHead, EventCard, Page, SectionHead, STATUS } from "@/components/ui";
 import { Filter } from "@/components/widgets";
+import { pageMeta } from "@/lib/site";
 
 export const metadata = pageMeta({
-  title: "Valorant tournaments: VCT schedule, brackets & prize pools",
+  title: "Valorant tournaments: VCT schedule, standings & prize pools",
   description:
-    "Every Valorant tournament in one place: VCT Champions, Masters, regional leagues and Challengers, with formats, live brackets, title odds and prize pools.",
+    "Every Valorant tournament in one place: VCT Champions, Masters, regional leagues and Challengers, with stages, standings, results and prize pools.",
   path: "/events",
 });
-export const revalidate = 1800;
+
+const LIST = 60; // cards; older ones have their page, but no card
 
 export default async function Events() {
-  const events = await safe(getEvents(), []);
+  const events = (await getEvents()).slice(0, LIST);
   const headline = events
     .filter((e) => e.status === "ongoing")
     .sort((a, b) => b.prizeValue - a.prizeValue)
@@ -27,7 +28,7 @@ export default async function Events() {
       <SectionHead
         level={1}
         title="Every Valorant tournament"
-        sub="From Champions down to regional qualifiers. Open one for its format, bracket, prize pool and schedule."
+        sub="From Champions down to regional qualifiers. Open one for its stages, standings, results and best players."
       />
       {!events.length && <Outage />}
       {strip && (
@@ -43,16 +44,7 @@ export default async function Events() {
           </CardHead>
           <Season from={strip.from} to={strip.to} lanes={strip.lanes} items={strip.items} />
           <p className="small muted">
-            The {strip.items.length} richest tournaments on VLR&apos;s list. One dot is one day, solid once it&apos;s gone.
-            {strip.unsure.map((e) => (
-              <span key={e.id}>
-                {" "}
-                <Link href={`/event/${e.id}`} prefetch={false}>
-                  {e.name}
-                </Link>{" "}
-                isn&apos;t on it: VLR gives {/\d/.test(e.dates) ? `its start as ${e.dates.split("—")[0]} without the year` : "no dates for it yet"}.
-              </span>
-            ))}
+            The {strip.items.length} richest tournaments of the last half year and the months ahead. One dot is one day, solid once it&apos;s gone.
           </p>
         </section>
       )}

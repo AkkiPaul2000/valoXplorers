@@ -1,45 +1,54 @@
-import { pageMeta } from "@/lib/site";
-import { Link } from "@/components/widgets";
-import { getRankings, getTrackRecord, safe, soon } from "@/lib/data";
+import { getRankings } from "@/lib/data";
 import { median, ticks } from "@/lib/dots";
-import { CORE, coreProb, eloLogit } from "@/lib/model";
+import { eloProb } from "@/lib/model";
 import DotMap from "@/components/DotMap";
-import { slug } from "@/components/live";
-import { Logo, Meter, Orb, Page, SectionHead, pct, Outage } from "@/components/ui";
-import { Filter } from "@/components/widgets";
+import { Outage, slug } from "@/components/live";
+import { Logo, Meter, Orb, Page, SectionHead, pct } from "@/components/ui";
+import { Filter, Link } from "@/components/widgets";
+import { pageMeta } from "@/lib/site";
 
 export const metadata = pageMeta({
   title: "Valorant team rankings: Elo power rankings by region",
-  description: "Valorant team rankings for every region by VLR Elo, with each team's chance to beat the world's best in a series.",
+  description:
+    "Valorant team rankings for every region by Elo, worked out from two years of official results, with each team's chance to beat the world's best.",
   path: "/rankings",
 });
-export const revalidate = 3600;
 
-// Game Changers and college teams have circuits of their own, so they stay out of the world order.
-const MAIN = ({ region }) => !/^(GC|Collegiate)$/.test(region);
+// Game Changers and Challengers have circuits of their own, so they stay out of the world order.
+const MAIN = ({ region }) => !/^(Game Changers|Challengers)$/.test(region);
 
 export default async function Rankings() {
-  const [rows, record] = await Promise.all([safe(getRankings(), []), soon(getTrackRecord(), 1500, null)]);
-  const teams = rows.filter((t) => t.id); // VLR pads a region with fewer than ten teams with blank rows
-  if (!teams.length) {
+  const teams = await getRankings();
+  if (!teams.some(MAIN)) {
     return (
       <Page>
-        <SectionHead level={1} eyebrow="VLR Elo" title="Valorant power rankings" />
+        <SectionHead level={1} title="Valorant power rankings" />
         <Outage />
       </Page>
     );
   }
-  const core = record?.core ?? CORE;
   const world = teams.filter(MAIN).sort((a, b) => b.rating - a.rating);
   const best = world[0];
-  const chance = (t) => pct(coreProb(eloLogit(t.rating, best.rating), core));
+  const chance = (t) => pct(eloProb(t.rating, best.rating));
   const level = world.slice(3).filter((t) => t.rating === world[2].rating);
   const low = Math.min(...teams.map((t) => t.rating));
   const regions = Object.entries(Object.groupBy(teams, (t) => t.region)).map(([region, list]) => ({ region, list, mid: median(list.map((t) => t.rating)) }));
 
   return (
     <Page>
-      <SectionHead level={1} eyebrow="VLR Elo" title="Valorant power rankings" sub="Every region's highest-rated teams, and who leads the world." />
+      <SectionHead
+        level={1}
+        title="Valorant power rankings"
+        sub={
+          <>
+            Every region&apos;s highest-rated teams, and who leads the world. The ratings are our own Elo, from two years of official results:{" "}
+            <Link href="/model" className="inline-link">
+              how it works
+            </Link>
+            .
+          </>
+        }
+      />
       <div className="stack">
         <div className="podium">
           {world.slice(0, 3).map((t, i) => (
@@ -68,7 +77,7 @@ export default async function Rankings() {
 
       <SectionHead
         title="Region by region"
-        sub={`“vs #1” is each team's chance to beat ${best.name}, the highest-rated team in the world, in a series: rating alone, calibrated on past results.`}
+        sub={`“vs #1” is each team's chance to beat ${best.name}, the highest-rated team in the world, in a series, going by the ratings alone.`}
       />
       <Filter
         attr="r"
@@ -90,7 +99,7 @@ export default async function Rankings() {
                       <b className="ellipsis" style={{ flexShrink: 0, maxWidth: "100%" }}>
                         {t.name}
                       </b>
-                      <span className="tiny dim ellipsis">{t.country}</span>
+                      <span className="tiny dim ellipsis tag">{t.tag}</span>
                     </span>
                     <Meter value={((t.rating - low) / (best.rating - low || 1)) * 100} color="var(--accent)" />
                   </span>
@@ -121,7 +130,7 @@ function Regions({ regions, low, best, chance }) {
     <section className="stack">
       <SectionHead
         title="How do the regions compare?"
-        sub={`${order[0].region} has the strongest top ten, with a median Elo of ${Math.round(order[0].mid)}. The best single team, ${best.name}, plays in ${best.region}.`}
+        sub={`${order[0].region} is the strongest: its ranked teams have a median Elo of ${Math.round(order[0].mid)}. The best single team, ${best.name}, plays in ${best.region}.`}
       />
       <div className="card regions">
         <div className="region" aria-hidden="true">
@@ -169,7 +178,7 @@ function Regions({ regions, low, best, chance }) {
         ))}
         <p className="small muted">
           Every dot is a ranked team, and the bar marks the middle of its region&apos;s list. Elo only moves when teams meet, so regions that rarely play each
-          other are harder to compare, most of all GC (Game Changers) and Collegiate, which have circuits of their own.
+          other are harder to compare, most of all Challengers and Game Changers, which have circuits of their own.
         </p>
       </div>
     </section>

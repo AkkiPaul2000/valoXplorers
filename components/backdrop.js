@@ -32,14 +32,6 @@ const FIGURES = {
   },
   // A target, closing in.
   "/pickem": (u, v, t) => inside(1 - hypot(u, v)) * wave(19 * hypot(u, v) + 1.8 * t),
-  // Prices ticking up and down.
-  "/betting": (u, v, t) => {
-    const bar = floor((u + 1) * 5);
-    const height = -0.7 + 0.13 * bar + 0.22 * sin(1.9 * bar + 0.9 * t) + 0.12 * sin(5.3 * bar - 1.4 * t);
-    return abs(u) < 1 && (u + 1) * 5 - bar < 0.74 && v > -1 ? inside(height - v) * (0.55 + 0.45 * bump(height - v, 0.35)) : 0;
-  },
-  // A signal going out.
-  "/news": (u, v, t) => (u > -1 && v > -1 ? inside(2 - hypot(u + 1, v + 1)) * wave(9 * hypot(u + 1, v + 1) - 2.1 * t) : 0),
   // A six-axis radar with a sweep.
   "/players": (u, v, t) => {
     const r = hypot(u, v) * cos(((((atan2(v, u) + 2 * PI) % (PI / 3)) + PI / 3) % (PI / 3)) - PI / 6) * 1.12;

@@ -1,7 +1,5 @@
 /* Schedules, the match centre and the veto lab. */
-
 /* ---------- Heroes ---------- */
-
 .mhero {
   overflow: hidden;
   isolation: isolate;
@@ -219,6 +217,7 @@
 .facts-note {
   display: block;
   width: fit-content;
+  white-space: normal;
   margin: 12px auto -8px;
 }
 
@@ -264,8 +263,7 @@
   font-size: inherit;
 }
 
-/* ---------- A floor split at the odds: the hero's arena, small enough for a tile ---------- */
-
+/* ---------- A floor split at the win chance: the hero's arena, small enough for a tile ---------- */
 .floor {
   position: relative;
   display: grid;
@@ -301,7 +299,6 @@
 }
 
 /* ---------- The pull line: even in the middle, team 1 pulls left, team 2 pulls right ---------- */
-
 /* Shared by the walk below, the duels and the maps. --from and --to are hundredths of the width. */
 .pull {
   position: relative;
@@ -372,7 +369,6 @@
 }
 
 /* ---------- Why this number: the chance walks down from 50–50 to the headline (components/Why.js) ---------- */
-
 .why {
   --beat: 0.2s; /* between one factor and the next on the first walk */
 }
@@ -605,7 +601,6 @@ li:first-child > .pull {
 }
 
 /* ---------- Match cards & schedule ---------- */
-
 .rail {
   display: grid;
   grid-auto-flow: column;
@@ -632,7 +627,6 @@ li:first-child > .pull {
 .mcard-teams {
   display: grid;
   grid-template-columns: 1fr auto 1fr;
-  align-items: center;
   gap: 8px;
   text-align: center;
 }
@@ -645,6 +639,17 @@ li:first-child > .pull {
   font-family: var(--display);
   font-weight: 750;
   font-size: 14.5px;
+}
+
+.mcard-teams > .vs {
+  align-self: center;
+}
+
+.mcard-teams .team > span:last-child {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
 }
 
 /* The rail's last card dares you to call them yourself. */
@@ -670,7 +675,7 @@ li:first-child > .pull {
   color: var(--dim);
 }
 
-/* No odds yet, so no dots between the teams. */
+/* No win chance yet, so no dots between the teams. */
 .versus > .vs {
   justify-self: center;
   align-self: center;
@@ -729,6 +734,70 @@ li:first-child > .pull {
 .picks .floor:hover {
   translate: 0 -4px;
   box-shadow: var(--shadow-up);
+}
+
+/* ---------- Round by round ---------- */
+.rounds {
+  display: grid;
+  gap: 16px;
+  list-style: none;
+}
+
+.rounds li {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr);
+  align-items: center;
+  gap: 6px 16px;
+}
+
+/* One line per team: its tag, a dot in the column of each round it won, its score. */
+.strip {
+  display: grid;
+  grid-template-columns: 48px repeat(var(--n), minmax(0, 20px)) 44px;
+  align-items: center;
+  row-gap: 3px;
+  font-size: 13px;
+}
+
+.strip .display {
+  padding-left: 12px;
+  font-size: 1.15rem;
+}
+
+.strip i,
+.rounds-key i {
+  justify-self: center;
+  width: 16px;
+  aspect-ratio: 1;
+  border: 2px solid var(--c, currentColor);
+  border-radius: 50%;
+  background: var(--c, currentColor);
+}
+
+.strip i[data-side="1"] {
+  --c: var(--t1);
+}
+
+.strip i[data-side="2"] {
+  --c: var(--t2);
+}
+
+:is(.strip, .rounds-key) i[data-defended] {
+  background: none;
+}
+
+.rounds-key {
+  margin: 12px 0 18px;
+}
+
+.rounds-key i {
+  display: inline-block;
+  width: 12px;
+  margin: 0 3px -1px 0;
+}
+
+.rounds-key i + i {
+  margin-left: 12px;
 }
 
 /* Nobody has rated these two, so the floor belongs to nobody. */
@@ -815,7 +884,7 @@ li:first-child > .pull {
   margin: 0 6px 0 3px;
 }
 
-/* A fixture: the names on either side of the odds or the score, so the numbers line up down the page. */
+/* A fixture: the names on either side of the win chance or the score, so the numbers line up down the page. */
 .mrow-game {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 236px minmax(0, 1fr);
@@ -859,11 +928,6 @@ li:first-child > .pull {
   font-weight: 800;
   font-stretch: 118%;
   line-height: 1.1;
-}
-
-.mrow-mid .skeleton {
-  width: 100%;
-  height: 20px;
 }
 
 /* 57% ●●●●●●●●● 43% on one line. */
@@ -917,34 +981,6 @@ li:first-child > .pull {
   color: var(--muted);
 }
 
-.day details {
-  display: grid;
-  gap: 8px;
-}
-
-.day summary {
-  width: fit-content;
-  padding: 8px 14px;
-  border-radius: 12px;
-  font-size: 13.5px;
-  font-weight: 600;
-  color: var(--muted);
-  cursor: pointer;
-}
-
-.day summary:hover {
-  color: var(--text);
-  background: var(--surface-2);
-}
-
-.day details[open] summary {
-  margin-bottom: 8px;
-}
-
-.day details .mrow + .mrow {
-  margin-top: 8px;
-}
-
 /* The match link covers the whole row; links marked .above stay clickable on top of it. */
 .stretch::after {
   content: "";
@@ -974,7 +1010,6 @@ a.above:hover {
 }
 
 /* ---------- Maps ---------- */
-
 /* Map art is dark in both themes, so the tile is a dark island. */
 .maptile {
   color-scheme: dark;
@@ -1119,7 +1154,6 @@ a.above:hover {
 }
 
 /* ---------- Veto lab ---------- */
-
 .lab {
   display: grid;
   gap: 14px;
@@ -1159,18 +1193,19 @@ a.above:hover {
 }
 
 /* The floor moves with every press; the dashed line is the veto to beat. */
-.lab-odds {
+.lab-chance {
   transition: --p 0.6s var(--ease);
 }
 
-.lab-odds::after {
+.lab-chance::after {
   content: "";
   position: absolute;
   inset: 0 auto 0 calc(var(--m) * 1%);
   border-left: 2px dashed var(--text);
+  mask: linear-gradient(#000 7px, #0000 7px calc(100% - 8px), #000 calc(100% - 8px)); /* its ends: the middle would cross the names */
 }
 
-.lab-odds p {
+.lab-chance p {
   position: relative;
   z-index: 1;
   grid-column: 1 / -1;
@@ -1182,7 +1217,7 @@ a.above:hover {
   background: color-mix(in srgb, var(--solid) 78%, transparent);
 }
 
-.lab-odds p i {
+.lab-chance p i {
   display: inline-block;
   height: 13px;
   margin-right: 4px;
@@ -1273,7 +1308,7 @@ a.above:hover {
   }
 }
 
-/* Map tiles are big keys. Each is a small arena split at that map's odds, with the map's art behind it when it
+/* Map tiles are big keys. Each is a small arena split at that map's chance, with the map's art behind it when it
    loads. Pressed keys stay down (banned) or light up (picked). */
 .lab-tiles {
   display: grid;
@@ -1486,7 +1521,6 @@ a.above:hover {
 }
 
 /* ---------- Role duels: one rope per pair, all lined up ---------- */
-
 .match-tally {
   display: grid;
   grid-template-columns: 1fr auto 1fr;
@@ -1646,13 +1680,15 @@ a.above:hover {
 
 .duel-stats > div {
   display: grid;
-  grid-template-columns: 1fr auto 1fr;
+  grid-template-columns: 1fr 1fr;
   align-items: baseline;
-  row-gap: 4px;
+  row-gap: 2px;
   color: var(--muted);
 }
 
 .duel-stats em {
+  grid-column: 1 / -1;
+  order: -1;
   font-style: normal;
   font-weight: 600;
   text-align: center;
@@ -1711,8 +1747,7 @@ a.above:hover {
   text-decoration: underline;
 }
 
-/* ---------- Form, head-to-head and closing prices ---------- */
-
+/* ---------- Form and head-to-head ---------- */
 /* The chart, with a block per team beside it. */
 .recent {
   display: grid;
@@ -1922,7 +1957,7 @@ a.above:hover {
     padding: 18px;
   }
 
-  /* The odds stay in view while you work through the tiles below them: one block, so nothing shows through. */
+  /* The chance stays in view while you work through the tiles below them: one block, so nothing shows through. */
   .lab-board {
     position: sticky;
     top: 140px;
@@ -1942,20 +1977,23 @@ a.above:hover {
   }
 
   .lab-turn b {
-    order: -1;
     font-size: 1.02rem;
   }
 
-  .lab-odds {
+  .lab-turn:not([data-done]) b {
+    order: -1;
+  }
+
+  .lab-chance {
     padding: 7px 14px 8px;
     border-radius: 0 0 16px 16px;
   }
 
-  .lab-odds > div b {
+  .lab-chance > div b {
     font-size: 1.6rem;
   }
 
-  .lab-odds p {
+  .lab-chance p {
     margin-top: 4px;
     font-size: 12.5px;
   }
@@ -2053,7 +2091,7 @@ a.above:hover {
     grid-template-columns: 1fr auto 1fr;
   }
 
-  /* Time and tournament on top, then the names, with the odds across the bottom or the score between them. */
+  /* Time and tournament on top, then the names, with the chance across the bottom or the score between them. */
   .mrow {
     grid-template-columns: auto minmax(0, 1fr);
   }
@@ -2180,7 +2218,7 @@ a.above:hover {
     border-radius: 12px;
   }
 
-  /* Beside a smaller photo go the name and the agents, with the tier below; the stats get their name on top. */
+  /* Beside a smaller face go the name and the agents, with the tier below; the stats get their name on top. */
   .duel {
     gap: 12px 14px;
   }
@@ -2222,16 +2260,6 @@ a.above:hover {
   .duel-stats {
     gap: 8px;
     font-size: 12px;
-  }
-
-  .duel-stats > div {
-    grid-template-columns: 1fr 1fr;
-    row-gap: 2px;
-  }
-
-  .duel-stats em {
-    grid-column: 1 / -1;
-    order: -1;
   }
 
   .duel-sum {
@@ -2334,7 +2362,27 @@ a.above:hover {
 }
 
 @media (max-width: 720px) {
+  .rounds li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .strip {
+    grid-template-columns: 40px repeat(var(--n), minmax(0, 20px)) 38px;
+    row-gap: 6px;
+  }
+
+  .strip i {
+    width: 7px; /* room for a map with overtime */
+  }
+
   .tests li {
     padding-top: 10px;
+  }
+}
+
+/* Five pairs of numbers don't fit beside each other on the smallest phones. */
+@media (max-width: 380px) {
+  .duel-stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }

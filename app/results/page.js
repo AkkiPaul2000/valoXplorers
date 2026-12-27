@@ -1,8 +1,8 @@
-import { pageMeta } from "@/lib/site";
-import { getEvents, getResults, safe } from "@/lib/data";
-import { Schedule } from "@/components/live";
-import { MatchTabs, Outage, Page, SectionHead } from "@/components/ui";
+import { getResults, getUpdated } from "@/lib/data";
+import { Outage, Schedule } from "@/components/live";
+import { MatchTabs, Page, SectionHead } from "@/components/ui";
 import { AutoRefresh } from "@/components/widgets";
+import { pageMeta } from "@/lib/site";
 
 export const metadata = pageMeta({
   title: "Valorant results: latest pro match scores",
@@ -10,21 +10,20 @@ export const metadata = pageMeta({
     "The latest pro Valorant results and scores from VCT, Challengers and every other tournament, grouped by day. Open a match for the full breakdown.",
   path: "/results",
 });
-export const revalidate = 300;
 
 export default async function Results() {
-  const [results, events] = await Promise.all([safe(getResults(), []), safe(getEvents(), [])]);
+  const results = await getResults();
   return (
     <Page>
       <SectionHead
         level={1}
-        eyebrow={<AutoRefresh at={Date.now()} every={revalidate} />}
+        eyebrow={<AutoRefresh at={await getUpdated()} />}
         title="Valorant results"
         sub="The latest finished series. Open any match for the full breakdown."
       >
         <MatchTabs current="results" />
       </SectionHead>
-      {results.length ? <Schedule list={results} events={events} /> : <Outage />}
+      {results.length ? <Schedule list={results} /> : <Outage />}
     </Page>
   );
 }
