@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { Map as MapIcon, Swords, TrendingUp, UserRoundCheck, Users } from "lucide-react";
+import { Map as MapIcon, Newspaper, Swords, TrendingUp, UserRoundCheck, UserRoundMinus, Users } from "lucide-react";
 import { getGameAssets, getTeam, getTeamMatches, toCard } from "@/lib/data";
 import { mapRecords } from "@/lib/model";
 import { recentGames } from "@/lib/stats";
@@ -18,15 +18,20 @@ import {
   Orb,
   Page,
   PlayerCard,
+  PlayerLink,
   ROLE_META,
+  Said,
   SectionHead,
+  Source,
   SubNav,
+  TeamLink,
   eloLine,
   longDate,
   pct,
   resultOf,
   shortDate,
   signed,
+  when,
 } from "@/components/ui";
 import { CountUp, EloChart, Link, Tilt } from "@/components/widgets";
 import { absolute, pageMeta } from "@/lib/site";
@@ -34,11 +39,10 @@ import { absolute, pageMeta } from "@/lib/site";
 const MOST_MAPS = 40; // recentGames stops there
 const SQUAD = 8; // the squad's list shows this many, the rest is folded away unless it's only one or two
 const MONTHS = 25; // the dots of its calendar: two years, up to this month
-const OLD = 300 * 86400000; // from this age on a result shows its year
 
+const today = (t) => t.players.filter((p) => !p.exit); // nobody, when the page shows the last five instead
 const summary = (t) => {
-  const names = t.players
-    .filter((p) => !p.now)
+  const names = today(t)
     .map((p) => p.name)
     .join(", ");
   return `${t.name}${t.tag !== t.name ? ` (${t.tag})` : ""}${t.rank ? `, #${t.rank} in ${t.region}` : ""}${t.rating ? ` at ${t.rating} Elo` : ""}: Valorant roster${names && ` (${names})`}, recent results, map pool and Elo history.`;
@@ -62,8 +66,7 @@ export default async function TeamPage({ params }) {
   const [team, series, assets] = await Promise.all([getTeam(id), getTeamMatches(id), getGameAssets()]);
   if (!team) notFound();
 
-  const roster = team.players.map((p) => toCard(p, assets)).sort((a, b) => !!a.now - !!b.now);
-  const gone = roster.filter((p) => p.now).length;
+  const roster = team.players.map((p) => toCard(p, assets));
   const games = recentGames(series.map((s) => ({ ...s, games: s.games.map((g) => ({ ...g, matchId: s.id, opponent: s.opponent })) })));
   const record = mapRecords(games);
   const maps = Object.values(record.maps).sort((a, b) => b.w + b.l - (a.w + a.l));
@@ -85,6 +88,8 @@ export default async function TeamPage({ params }) {
   const open = team.squad.length > SQUAD + 2 ? SQUAD : SQUAD + 2;
   const sections = [
     ["lineup", "Lineup", roster.length],
+    ["news", "News & rumours", team.news.length],
+    ["left", "Departures", team.left.length],
     ["squad", "Squad", team.squad.length],
     ["elo", "Elo", moments],
     ["rounds", "Rounds", games.length],
@@ -111,7 +116,7 @@ export default async function TeamPage({ params }) {
           sport: "Valorant",
           url: absolute(`/team/${id}`),
           ...(team.logo && { logo: team.logo }),
-          athlete: team.players.filter((p) => !p.now).map((p) => ({ "@type": "Person", name: p.name, url: absolute(`/player/${p.id}`) })),
+          athlete: today(team).map((p) => ({ "@type": "Person", name: p.name, ...(p.id && { url: absolute(`/player/${p.id}`) }) })),
         }}
       />
       <section className="card mhero thero">
@@ -155,38 +160,68 @@ export default async function TeamPage({ params }) {
 
       {roster.length > 0 && (
         <section id="lineup" className="stack reveal">
-          <SectionHead
-            icon={<Users size={18} />}
-            title={gone ? "The last lineup" : "The lineup"}
-            sub={[
-              `The five who played their last map, on ${longDate(series[0].date)}.`,
-              series.length === 1
-                ? "It's the only match we have of them."
-                : team.together >= series.length
-                  ? "It's the same five as in every match we have."
-                  : team.together === 1
-                    ? "They had another lineup in the match before."
-                    : `They played the last ${team.together} matches together.`,
-              gone > 0 && `${gone === roster.length ? "All" : gone} of them ${gone === 1 ? "has" : "have"} played for another team since.`,
-            ]
-              .filter(Boolean)
-              .join(" ")}
-          />
+          <SectionHead icon={<Users size={18} />} title={roster[0].exit ? "The last lineup" : "The lineup"} sub={lineupNote(team, series)} />
           <div className="pcards tfive">
             {roster.map((p, i) => (
-              <div key={p.id}>
+              <div key={p.id ?? p.name}>
                 <Tilt>
                   <PlayerCard p={p} eager={i < 2} />
                 </Tilt>
-                {p.now && (
-                  <Link href={`/team/${p.now.id}`} prefetch={false} className="chip">
-                    Now with {p.now.logo && <Logo src={p.now.logo} size={18} />} {p.now.name}
-                  </Link>
+                {p.said && (
+                  <TeamLink t={p.from ?? {}} className="chip" key="from">
+                    {p.sub ? "Substitute" : "New"}
+                    {p.from && <>, from {p.from.logo && <Logo src={p.from.logo} size={18} />} {p.from.name}</>}
+                  </TeamLink>
                 )}
+                {p.exit && <Exit exit={p.exit} className="chip" />}
               </div>
             ))}
           </div>
         </section>
+      )}
+
+      {(team.left.length > 0 || team.news.length > 0) && (
+        <div className={team.left.length && team.news.length ? "split tnews" : "stack"}>
+          {team.news.length > 0 && (
+            <section id="news" className="card reveal">
+              <CardHead
+                icon={<Newspaper size={18} />}
+                color="var(--accent)"
+                title="News and rumours"
+                info="What the team and its people have said, with a link to where. A rumour is what others report and the team hasn't confirmed: it doesn't change the lineup above."
+              />
+              <Said list={team.news} at={id} />
+            </section>
+          )}
+          {team.left.length > 0 && (
+            <section id="left" className="card reveal">
+              <CardHead
+                icon={<UserRoundMinus size={18} />}
+                color="var(--loss)"
+                title="Departures"
+                info="Since the team's last match, or in the last 120 days: what has been announced, and who has turned up in another lineup."
+              />
+              {team.left.map((p) => (
+                <div key={p.id ?? p.name} className="list-row">
+                  <Face id={p.id} size={56} className="tface" />
+                  <span className="grow">
+                    <PlayerLink p={p} />
+                    <small className="muted">
+                      {when(p.t)}
+                      {(p.gone ?? p.next.said) && (
+                        <>
+                          {" "}
+                          · <Source a={p.gone ?? p.next.said} />
+                        </>
+                      )}
+                    </small>
+                  </span>
+                  <Exit exit={p} className="small" />
+                </div>
+              ))}
+            </section>
+          )}
+        </div>
       )}
 
       {team.squad.length > 0 && (
@@ -305,8 +340,7 @@ export default async function TeamPage({ params }) {
                     <span className="row between">
                       <b className="ellipsis">{s.opponent}</b>
                       <span className="tiny dim" style={{ flexShrink: 0 }}>
-                        {shortDate(s.date)}
-                        {s.date < Date.now() - OLD && `, ${new Date(s.date).getUTCFullYear()}`}
+                        {when(s.date)}
                       </span>
                     </span>
                     <span className="tiny dim clamp2">{s.games.map((g) => `${g.map} ${g.rf}–${g.ra}`).join(" · ") || s.event}</span>
@@ -322,6 +356,36 @@ export default async function TeamPage({ params }) {
 }
 
 const share = (won, lost) => (won + lost ? pct(won / (won + lost)) : "–");
+
+// Who the cards are: the five of the last map, or what has been announced since.
+function lineupNote({ name, players, together }, [last, ...before]) {
+  const day = last && `on ${longDate(last.date)}`;
+  if (players[0].exit) return `The five who played their last map, ${day}. None of them is in the lineup any more.`;
+  const fresh = players.filter((p) => p.said).length;
+  const open = 5 - players.filter((p) => !p.sub).length;
+  const still = open > 0 && ` Who takes the ${open > 1 ? `other ${open} places` : "fifth place"} isn't known yet.`;
+  if (fresh)
+    return `As announced${day ? ` since their last match, ${day}` : ""}: ${fresh} of the ${players.length} ${fresh > 1 ? "haven't" : "hasn't"} played for ${name} yet.${still || ""}`;
+  if (open > 0) return `Who's left of the five who played their last map, ${day}.${still}`;
+  const same = !before.length
+    ? "It's the only match we have of them."
+    : together > before.length
+      ? "It's the same five as in every match we have."
+      : together === 1
+        ? "They had another lineup in the match before."
+        : `They played the last ${together} matches together.`;
+  return `The five who played their last map, ${day}. ${same}`;
+}
+
+// Where someone is who isn't in the lineup any more.
+const Exit = ({ exit: { t, to, gone }, className }) =>
+  to ? (
+    <TeamLink t={to} className={className}>
+      Now with {to.logo && <Logo src={to.logo} size={18} />} {to.name}
+    </TeamLink>
+  ) : (
+    <span className={className}>{gone?.note ? gone.note[0].toUpperCase() + gone.note.slice(1) : `Left ${when(t)}`}</span>
+  );
 
 const Fact = ({ label, note, children }) => (
   <div className="stat-tile">
@@ -380,14 +444,16 @@ function Squad({ people }) {
                 </span>
               </td>
               <td>
-                {p.now ? (
-                  <Link href={`/team/${p.now.id}`} prefetch={false} className="row">
-                    <Logo src={p.now.logo} size={22} /> <span className="ellipsis">{p.now.name}</span>
-                  </Link>
+                {p.exit?.to ? (
+                  <TeamLink t={p.exit.to} className="row">
+                    <Logo src={p.exit.to.logo} size={22} /> <span className="ellipsis">{p.exit.to.name}</span>
+                  </TeamLink>
                 ) : p.today ? (
                   <span className="chip" style={{ "--c": "var(--win)" }}>
                     In the lineup
                   </span>
+                ) : p.exit ? (
+                  <Exit exit={p.exit} className="muted" />
                 ) : (
                   <span className="dim">No match since</span>
                 )}

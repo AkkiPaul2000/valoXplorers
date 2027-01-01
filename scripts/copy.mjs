@@ -5,7 +5,7 @@
 // What works differently there (links, pictures, refreshing, pages that aren't in the copy) goes by COPY in lib/site.js.
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
-import { cp, mkdir, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, readdir, rm, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import sharp from "sharp"; // comes with Next
 
@@ -113,21 +113,22 @@ for (const dir of ["chunks", "media"]) await cp(`.next/static/${dir}`, `.next/ca
 await cp(".next/cache/static", "copy/_next/static", { recursive: true });
 
 // The pictures lib/copy-image.js names, each made once. When one can't be had, the browser loads the original.
+const shrink = (original, width) => sharp(original).resize({ width: Number(width), withoutEnlargement: true }).webp({ quality: 75 }).toBuffer();
 const originals = {};
 async function make(picture) {
   const [, name, width, url] = picture.match(/\/(img\/.+-(\d+)\.webp)\?url=(https%3A%2F%2Fmedia\.valorant-api\.com%2F.+)/) ?? [];
   if (!name || existsSync(`.next/cache/${name}`)) return;
   try {
     const original = await (originals[url] ??= fetch(decodeURIComponent(url), { signal: AbortSignal.timeout(60000) }).then((res) => res.arrayBuffer()));
-    const small = await sharp(Buffer.from(original))
-      .resize({ width: Number(width), withoutEnlargement: true })
-      .webp({ quality: 75 })
-      .toBuffer();
-    await write(`.next/cache/${name}`, small);
+    await write(`.next/cache/${name}`, await shrink(Buffer.from(original), width));
   } catch {}
 }
 await Promise.all([...new Set([...pages.values()].flatMap((html) => html.match(new RegExp(`${base}/img/[^"\\\\\\s]+`, "g")) ?? []))].map(make));
 if (existsSync(".next/cache/img")) await cp(".next/cache/img", "copy/img", { recursive: true });
+// The players' photos in every size there is (next.config.mjs), because the lists that the browser draws show them too. A new photo can have
+// the name of an old one, so these aren't kept.
+for (const photo of (await readdir("public/photos")).filter((file) => /^\d+\./.test(file)))
+  for (const width of [64, 256, 640, 1080]) await write(`copy/img/photos/${photo.split(".")[0]}-${width}.webp`, await shrink(`public/photos/${photo}`, width));
 
 const count = (kind) => [...pages.keys()].filter((path) => path.startsWith(`/${kind}/`)).length;
 console.log(

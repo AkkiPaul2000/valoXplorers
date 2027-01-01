@@ -54,6 +54,12 @@
   gap: 6px;
 }
 
+.news-flow .row > :first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .news-flow .row svg {
   flex-shrink: 0;
 }
@@ -196,6 +202,92 @@
 .news-older a:hover {
   color: var(--accent-ink);
   text-decoration: underline;
+}
+
+/* Who has left a team and has no other. */
+.news-free {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr));
+  gap: 16px 24px;
+  list-style: none;
+}
+
+.news-free li {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  line-height: 1.4;
+}
+
+.news-free .face {
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  background: var(--surface-2);
+}
+
+.news-free small {
+  display: block;
+}
+
+.news-free small::first-letter {
+  text-transform: uppercase;
+}
+
+.news-free a:hover {
+  color: var(--accent-ink);
+  text-decoration: underline;
+}
+
+/* What teams have said and others report (Said in components/ui.js). */
+.said {
+  list-style: none;
+}
+
+.said li {
+  display: grid;
+  grid-template-columns: 74px minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 2px 12px;
+  padding: 10px 0;
+}
+
+.said li + li {
+  border-top: 1px solid var(--line);
+}
+
+.said .chip {
+  justify-content: center;
+}
+
+.said + .rest {
+  margin-top: 14px;
+}
+
+.said p {
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+}
+
+.said small {
+  white-space: nowrap;
+}
+
+.said :is(p, small) a:hover {
+  color: var(--accent-ink);
+  text-decoration: underline;
+}
+
+@media (max-width: 720px) {
+  .said small {
+    grid-column: 2;
+    white-space: normal;
+  }
+
+  .said li {
+    grid-template-columns: 74px minmax(0, 1fr);
+  }
 }
 
 /* On the home page: a headline for each of the newest moves, over the players. */

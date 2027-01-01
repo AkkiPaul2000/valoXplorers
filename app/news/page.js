@@ -1,18 +1,36 @@
-import { Suspense } from "react";
+import { Fragment, Suspense } from "react";
 import Image from "next/image";
-import { ArrowRight, ArrowRightLeft, ArrowUpRight, Newspaper, Swords, TrendingUp, Trophy } from "lucide-react";
-import { getClubs, getGameAssets, getMoves, getPlayer, getResults, getUpdated } from "@/lib/data";
+import { ArrowRight, ArrowRightLeft, ArrowUpRight, Megaphone, Newspaper, Swords, TrendingUp, Trophy, UserRoundMinus } from "lucide-react";
+import { getClubs, getFree, getGameAssets, getMoves, getPlayer, getReports, getResults, getUpdated } from "@/lib/data";
 import { HEADLINES, getNews, headlineOf, inForm, kindOf, teamFinder, winsOf, withRoles } from "@/lib/news";
 import { Outage } from "@/components/live";
-import { CardHead, Empty, Face, Logo, Orb, Page, ROLE_META, RoleChip, SectionHead, SubNav, ours, pct, shortDate } from "@/components/ui";
+import {
+  CardHead,
+  Empty,
+  Face,
+  Logo,
+  Orb,
+  Page,
+  PlayerLink,
+  ROLE_META,
+  RoleChip,
+  Said,
+  SectionHead,
+  Source,
+  SubNav,
+  TeamLink,
+  ours,
+  pct,
+  shortDate,
+} from "@/components/ui";
 import { AutoRefresh, Filter, Link } from "@/components/widgets";
 import { FEW } from "@/lib/teams";
 import { pageMeta } from "@/lib/site";
 
 export const metadata = pageMeta({
-  title: "Valorant news: transfers, results & form",
+  title: "Valorant news: transfers, rumours & results",
   description:
-    "Who changed Valorant teams and how their first match went, the latest wins with their map scores, and the teams with the best win rates and longest winning runs.",
+    "Who changed Valorant teams, what's rumoured and who is out of a lineup, the latest wins with their map scores, and the teams with the best win rates and longest winning runs.",
   path: "/news",
 });
 
@@ -94,6 +112,23 @@ const SHOWN = 12; // moves before the rest folds away
 const dayOf = (t) => new Date(t).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" });
 const byDay = (moves) => [...Map.groupBy(moves, (m) => dayOf(m.date))];
 
+// Who announced a move, with a link to each post.
+function Told({ players }) {
+  const posts = [...new Map(players.map((p) => [p.link, p])).values()];
+  if (posts.length < 2) return <>Announced by <Source a={players[0]} /></>;
+  return (
+    <>
+      Announced:{" "}
+      {posts.map((p, i) => (
+        <Fragment key={p.link}>
+          {i > 0 && " · "}
+          <Source a={{ link: p.link, by: p.name }} />
+        </Fragment>
+      ))}
+    </>
+  );
+}
+
 // Who came and from where: a stream of dots for each, in the colour of their role, running into the new team.
 const Flow = ({ m }) => (
   <div className="news-flow">
@@ -101,30 +136,35 @@ const Flow = ({ m }) => (
     <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
       {m.players.map((p, i) => {
         const y = (100 * (i + 0.5)) / m.players.length;
-        return <path key={p.id} d={`M0 50C55 50 45 ${y} 100 ${y}`} style={{ "--c": ROLE_META[p.role].color }} />;
+        return <path key={p.id ?? p.name} d={`M0 50C55 50 45 ${y} 100 ${y}`} style={{ "--c": ROLE_META[p.role].color }} />;
       })}
     </svg>
     <ul>
       {m.players.map((p) => {
         const { color, Icon } = ROLE_META[p.role];
         return (
-          <li key={p.id} style={{ "--c": color }}>
+          <li key={p.id ?? p.name} style={{ "--c": color }}>
             <Face id={p.id} size={120} />
             <div>
               <span className="row">
-                <Link href={`/player/${p.id}`} prefetch={false} className="strong ellipsis">
-                  {p.name}
-                </Link>
+                <PlayerLink p={p} />
                 <Icon size={14} className="ink" aria-label={p.role} />
+                {p.sub && (
+                  <small className="chip" title="Joins as a substitute">
+                    Sub
+                  </small>
+                )}
                 {p.back && (
                   <small className="chip" title="Has played for them before">
                     Back
                   </small>
                 )}
               </span>
-              <Link href={`/team/${p.from.id}`} prefetch={false} className="small muted ellipsis">
-                from {p.from.name}
-              </Link>
+              {p.from && (
+                <TeamLink t={p.from} className="small muted ellipsis">
+                  from {p.from.name}
+                </TeamLink>
+              )}
             </div>
           </li>
         );
@@ -136,19 +176,25 @@ const Flow = ({ m }) => (
 const Move = ({ m }) => (
   <article className="card news-move">
     <h4 className="display">
-      <Link href={`/team/${m.team.id}`} prefetch={false}>
-        {m.team.name}
-      </Link>
+      <TeamLink t={m.team} />
     </h4>
     <Flow m={m} />
-    <Link href={`/match/${m.id}`} prefetch={false} className="news-first" style={{ "--c": m.win ? "var(--win)" : "var(--loss)" }}>
-      <b className={`display ${m.win ? "win" : "loss"}`}>
-        {m.rf}–{m.ra}
-      </b>
-      <span className="grow ellipsis">
-        {m.win ? "Won" : "Lost"} against {m.opponent}
-      </span>
-    </Link>
+    {m.first ? (
+      <Link href={`/match/${m.first.id}`} prefetch={false} className="news-first" style={{ "--c": m.first.win ? "var(--win)" : "var(--loss)" }}>
+        <b className={`display ${m.first.win ? "win" : "loss"}`}>
+          {m.first.rf}–{m.first.ra}
+        </b>
+        <span className="grow ellipsis">
+          {m.first.win ? "Won" : "Lost"} against {m.first.opponent}
+        </span>
+      </Link>
+    ) : (
+      <p className="news-first">
+        <span>
+          <Told players={m.players} />
+        </span>
+      </p>
+    )}
   </article>
 );
 
@@ -156,27 +202,31 @@ const Move = ({ m }) => (
 const Older = ({ moves }) => (
   <ul className="news-older">
     {moves.map((m) => (
-      <li key={`${m.id} ${m.team.id}`}>
+      <li key={m.key}>
         <Logo src={m.team.logo} size={28} />
         <div>
-          <Link href={`/team/${m.team.id}`} prefetch={false} className="strong">
-            {m.team.name}
-          </Link>
+          <TeamLink t={m.team} className="strong" />
           {m.players.map((p) => (
-            <span key={p.id}>
+            <span key={p.id ?? p.name}>
               {" · "}
-              <Link href={`/player/${p.id}`} prefetch={false}>
-                {p.name}
-              </Link>{" "}
-              <span className="muted">
-                {p.back ? "back from" : "from"} {p.from.name}
-              </span>
+              <PlayerLink p={p} />{" "}
+              {p.from && (
+                <span className="muted">
+                  {p.back ? "back from" : "from"} {p.from.name}
+                </span>
+              )}
             </span>
           ))}
           <br />
-          <Link href={`/match/${m.id}`} prefetch={false} className="small muted">
-            {m.win ? "Won" : "Lost"} {m.rf}–{m.ra} against {m.opponent}
-          </Link>
+          {m.first ? (
+            <Link href={`/match/${m.first.id}`} prefetch={false} className="small muted">
+              {m.first.win ? "Won" : "Lost"} {m.first.rf}–{m.first.ra} against {m.first.opponent}
+            </Link>
+          ) : (
+            <span className="small muted">
+              <Told players={m.players} />
+            </span>
+          )}
         </div>
       </li>
     ))}
@@ -191,20 +241,52 @@ const Lead = ({ m }) => (
         <ArrowRightLeft size={16} /> The biggest move lately
       </p>
       <h2>{headlineOf(m)}</h2>
-      <p>
-        It started with a {m.rf}–{m.ra} {m.win ? "win" : "loss"} against {m.opponent}, in the {m.event} on {dayOf(m.date)}.
-      </p>
+      {m.first ? (
+        <p>
+          It started with a {m.first.rf}–{m.first.ra} {m.first.win ? "win" : "loss"} against {m.first.opponent}, in the {m.first.event} on {dayOf(m.first.date)}.
+        </p>
+      ) : (
+        <p>
+          <Told players={m.players} /> on {dayOf(m.date)}. They haven&apos;t played together yet.
+        </p>
+      )}
       <div className="row wrapflex">
-        <Link href={`/match/${m.id}`} prefetch={false} className="btn primary">
-          How it went <ArrowRight size={16} />
-        </Link>
-        <Link href={`/team/${m.team.id}`} prefetch={false} className="btn">
-          More on {m.team.name}
-        </Link>
+        {m.first && (
+          <Link href={`/match/${m.first.id}`} prefetch={false} className="btn primary">
+            How it went <ArrowRight size={16} />
+          </Link>
+        )}
+        {m.team.id && (
+          <Link href={`/team/${m.team.id}`} prefetch={false} className="btn">
+            More on {m.team.name}
+          </Link>
+        )}
       </div>
     </div>
     <Flow m={m} />
   </section>
+);
+
+// ---------- Who isn't in a lineup any more ----------
+
+const Free = ({ people }) => (
+  <ul className="news-free">
+    {people.map((p) => (
+      <li key={p.id ?? p.name}>
+        <Face id={p.id} size={48} />
+        <div>
+          <PlayerLink p={p} />
+          <small className="muted">
+            {p.gone.kind === "bench" ? `${p.gone.note} at ` : "left "}
+            <TeamLink t={p.team} />
+          </small>
+          <small className="muted">
+            {shortDate(p.gone.t)} · <Source a={p.gone} />
+          </small>
+        </div>
+      </li>
+    ))}
+  </ul>
 );
 
 // ---------- Who wins ----------
@@ -215,7 +297,7 @@ const since = (n) => (n > 1 ? `${n} wins in a row` : n > 0 ? "Won its last match
 const Dots = ({ w, l }) => <i className="news-dots" style={{ "--won": w, "--n": w + l }} />;
 
 export default async function News() {
-  const [clubs, moves, results, assets] = await Promise.all([getClubs(), getMoves(), getResults(), getGameAssets()]);
+  const [clubs, moves, rumours, free, results, assets] = await Promise.all([getClubs(), getMoves(), getReports(), getFree(), getResults(), getGameAssets()]);
   const fresh = await withRoles(moves.slice(0, SHOWN), getPlayer);
   const older = moves.slice(SHOWN);
   const [lead] = fresh.toSorted((a, b) => b.players.length - a.players.length); // the newest of the biggest
@@ -233,7 +315,7 @@ export default async function News() {
             Valorant news: <span className="hl">moves and wins</span>
           </>
         }
-        sub="Who turned up for a new team, how the latest matches went map by map, and which teams are in form."
+        sub="Who changed teams and what's rumoured, how the latest matches went map by map, and which teams are in form."
       />
       {clubs.length > 0 ? (
         <SubNav
@@ -241,6 +323,8 @@ export default async function News() {
           items={[
             ...(HEADLINES ? [["headlines", "Headlines"]] : []),
             ...(others.length ? [["transfers", "Transfers"]] : []),
+            ...(rumours.length ? [["rumours", "Rumours"]] : []),
+            ...(free.length ? [["free", "Out of a lineup"]] : []),
             ...(wins.length ? [["wins", "Latest wins"]] : []),
             ...(rates.length || runs.length ? [["form", "In form"]] : []),
           ]}
@@ -284,7 +368,7 @@ export default async function News() {
           <SectionHead
             icon={<ArrowRightLeft size={18} />}
             title="Transfers"
-            sub="Read from the match lineups of the last 90 days, so a signing shows here once the player has played. The score is from that first match."
+            sub="What teams have announced in the last 90 days, and who has turned up in another lineup. A score is from the first match with the new team."
           >
             <div className="row wrapflex news-roles">
               {["Duelist", "Initiator", "Controller", "Sentinel"].map((role) => (
@@ -297,7 +381,7 @@ export default async function News() {
               <h3 className="day-label">{day}</h3>
               <div className="news-moves">
                 {list.map((m) => (
-                  <Move key={`${m.id} ${m.team.id}`} m={m} />
+                  <Move key={m.key} m={m} />
                 ))}
               </div>
             </section>
@@ -315,6 +399,38 @@ export default async function News() {
               </div>
             </details>
           )}
+        </section>
+      )}
+
+      {rumours.length > 0 && (
+        <section id="rumours" className="stack reveal" data-room="players">
+          <SectionHead
+            icon={<Megaphone size={18} />}
+            title="Rumours and team news"
+            sub="A rumour is what others report and the team hasn't confirmed. The link goes to whoever says so."
+          />
+          <div className="card">
+            <Said list={rumours.slice(0, SHOWN)} />
+            {rumours.length > SHOWN && (
+              <details className="rest">
+                <summary className="btn">Show the other {rumours.length - SHOWN}</summary>
+                <Said list={rumours.slice(SHOWN)} />
+              </details>
+            )}
+          </div>
+        </section>
+      )}
+
+      {free.length > 0 && (
+        <section id="free" className="stack reveal" data-room="players">
+          <SectionHead
+            icon={<UserRoundMinus size={18} />}
+            title="Out of a lineup"
+            sub="They left a team or lost their place in it in the last 90 days, and no other has announced them yet."
+          />
+          <div className="card">
+            <Free people={free} />
+          </div>
         </section>
       )}
 

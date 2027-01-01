@@ -55,8 +55,8 @@ GRID's [Open Access terms](https://grid.gg/riot-open-access/) decide what this p
 - `/match/[id]` — **the call** and the case for and against it; **why this number**, a walk from 50–50 through everything that moved it, where each step can be switched off; **what if**; a **veto lab**; role duels, map by map, attack and defence, form, past meetings. Once it's on: the score, round by round, and a scoreboard
 - `/pickem` — call who wins a tournament, or matches before you see the win chance, and get graded as results come in; saved in your browser. With GRID's approval (see above), `RACE` in `lib/pickem.js` brings back the race against the model
 - `/events`, `/event/[id]` — the season on one strip; each tournament's stages, standings, best players and winner; and before GRID names the teams, who's likely to play and why
-- `/news` — who changed teams, the latest wins with their map scores, and who's in form
-- `/teams`, `/team/[id]` — every team of the last two years, to find by its name, its tag or one of its players; a team's rating over time, its win rate, its map pool, its lineup and everyone who has played for it
+- `/news` — who changed teams, what's rumoured, who has lost a place in a lineup, the latest wins with their map scores, and who's in form
+- `/teams`, `/team/[id]` — every team of the last two years, to find by its name, its tag or one of its players; who's in a team today, what it has announced and who has left; its rating over time, its win rate, its map pool and everyone who has played for it
 - `/players`, `/player/[id]` — everyone with 100 rounds in 90 days, as a card, on a map of any two stats, or in a table (the search finds the others too); one player against all others in the role. Someone who hasn't played lately is shown as they were after their last match, with the date
 - `/rankings` — ratings by region, and your own top ten beside them
 - `/model` — how the win chance works, and its limits
@@ -67,7 +67,8 @@ Five steps, in `lib/model.js`; `/model` explains them to readers.
 
 1. **Rating.** Plain Elo over two years of series (`lib/stats.js`), up to 32 points a series. Teams start at 1500, in
    Challengers and qualifiers at 1300, in Game Changers at 1200.
-2. **Role vs role.** The last lineup's numbers from 90 days, scored by role, player against player.
+2. **Role vs role.** The lineups' numbers from 90 days, scored by role, player against player. Before a match, a lineup is who's in the
+   team today, with the signings it has announced.
 3. **Past meetings** of the last 12 months.
 4. **Maps.** Before the veto, the likely maps only shape the scorelines. The real ones move the chance.
 5. **The score**, once it's on: maps won, and rounds on the current one.
@@ -98,15 +99,21 @@ originals are up to 5 MB. So the very first visit can wait half a minute for som
 
 ## What GRID doesn't have
 
-- **Photos of players.** A card shows an avatar until there's a photo. To add one, put it into `public/photos/` as
-  `<number>.jpg` (or png, webp, avif), where the number is the one in the player's address (`/player/90`), and start or build the
-  site again. 640 pixels wide is plenty, with the head in the upper half; a cut-out with a transparent background works too. Only use
-  photos you're allowed to publish. `credits.json` in that folder holds who took a photo and its licence, which the player's page then
-  shows. The two that are there come from Wikimedia Commons, which has free photos of hardly any Valorant pros.
-- **Headlines.** `/news` tells what the matches themselves say: who turned up in a new team, who won and who's in form. So a move
-  shows once the player has played for the new team, not when it's announced. `lib/news.js` can also put the headlines of VLR.gg's
-  RSS feed on top, but that's switched off: VLR's terms want written permission (community@vlr.gg) before a program reads the site.
-  With it, set `HEADLINES` to `true`. It asks for the feed at most every half hour, and only shows a title, a day and a link.
+- **Signings and departures.** GRID only knows who played. So what teams announce between two seasons is kept by hand, in
+  `lib/announced.js`: a line for each, with its day, the players and a link to where it says so. Lineups, team pages, tournaments and the
+  win chances go by it until the player's next match, and by the matches from then on, so nothing has to be taken out again. What others
+  report goes in as `report`: it shows as a rumour and changes no lineup. `npm test` checks that every line can be read.
+- **Photos of players.** A card shows an avatar until there's a photo. 65 of the 68 are from
+  [Riot's VCT EMEA account on Flickr](https://www.flickr.com/photos/vctemea), which shares them under CC BY-NC-ND 2.0. That licence has
+  conditions: the photographer's name and the licence next to the whole photo (the player's page has them), **no ads and nothing for sale on
+  the site**, and no changes to the files. So they're stored as they came, and `at` and `zoom` in `public/photos/credits.json` only tell the
+  browser which part to show. Riot's accounts for the Americas, the Pacific and China keep all rights, so there's hardly anyone from there.
+  To add a photo you're allowed to publish, put it into `public/photos/` as `<number>.jpg` (or png, webp, avif), where the number is the one
+  in the player's address (`/player/90`), give it a line in `credits.json`, and start or build the site again. Without `at` ("50% 20%": where
+  the face is) and `zoom` it shows the upper middle of the picture, which suits a portrait 640 pixels wide or a cut-out.
+- **Headlines.** `lib/news.js` can put the headlines of VLR.gg's RSS feed on `/news`, but that's switched off: VLR's terms want written
+  permission (community@vlr.gg) before a program reads the site. With it, set `HEADLINES` to `true`. It asks for the feed at most every half
+  hour, and only shows a title, a day and a link.
 - **Who plays in a tournament that's weeks away.** `field` in `lib/stats.js` works it out from who won the qualifiers and, for the
   Kickoffs, from the partner teams in `lib/partners.js`. The partners of 2027 are in it, with the sources. Each winter, add the next
   season's; without them it goes by who played the last time. Masters and Champions show the best-rated teams of each region.

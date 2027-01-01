@@ -109,7 +109,7 @@ export default function RootLayout({ children }) {
               {SITE_NAME} was created under Riot Games&apos; &quot;Legal Jibber Jabber&quot; policy using assets owned by Riot Games. Riot Games does not
               endorse or sponsor this project.
             </span>
-            <span>Agent and map art via valorant-api.com.</span>
+            <span>Agent and map art via valorant-api.com. Who took a player&apos;s photo is on that player&apos;s page.</span>
           </div>
         </footer>
       </body>

@@ -2,7 +2,7 @@
 import Image from "next/image";
 import { Landing, Link } from "./widgets";
 import { Fragment, ViewTransition } from "react";
-import { Cloud, Info, Radar, Shield, Shuffle, Zap } from "lucide-react";
+import { ArrowUpRight, Cloud, Info, Radar, Shield, Shuffle, Zap } from "lucide-react";
 import { gradeOf } from "@/lib/decision";
 import { COPY, absolute } from "@/lib/site";
 import { ROLES, ROLE_WEIGHTS } from "@/lib/model";
@@ -14,6 +14,8 @@ export const signed = (n, digits = 0) => {
   return `${Number(size) ? (n > 0 ? "+" : "−") : "±"}${size}`; // sign after rounding, so never "−0.0"
 };
 export const shortDate = (t) => new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+// With the year, once it's so long ago that the day alone could mean two.
+export const when = (t) => `${shortDate(t)}${t < Date.now() - 300 * 864e5 ? `, ${new Date(t).getUTCFullYear()}` : ""}`;
 export const longDate = (t) => new Date(t).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" });
 
 export const ROLE_META = {
@@ -94,13 +96,16 @@ const AGENT_IDS = {
 export const ours = (url) => (COPY ? url : url?.replace("https://media.valorant-api.com/", "/art/")); // see next.config.mjs
 export const agentIcon = (agent) => AGENT_IDS[agent] && ours(`https://media.valorant-api.com/agents/${AGENT_IDS[agent]}/displayicon.png`);
 
-// GRID's player id → file, from next.config.mjs.
-const PHOTOS = Object.fromEntries(process.env.PLAYER_PHOTOS.split(" ").map((file) => [file.split(".")[0], file]));
+// GRID's player id → [file, where the face is in it ("50% 20%"), how much closer to go], from next.config.mjs.
+const PHOTOS = JSON.parse(process.env.PLAYER_PHOTOS);
 export const hasPhoto = (id) => id in PHOTOS;
+export const photoOf = (id) => `${COPY ?? ""}/photos/${PHOTOS[id][0]}`;
 
 // A player's photo, if public/photos has one, else an avatar: nobody's face, a head with a headset in the colours around it.
-// The avatar is also under the photo, for when that doesn't load.
+// The avatar is also under the photo, for when that doesn't load. The photo itself stays whole: this only shows a part of it.
 export function Face({ id, className = "", size = 256, eager }) {
+  const [, at, zoom] = PHOTOS[id] ?? [];
+  const width = Math.round(at ? size * 1.5 * zoom : size); // those are 3:2, so a square shows two thirds of their width
   return (
     <span className={`face ${className}`}>
       <svg viewBox="0 0 100 100" aria-hidden="true">
@@ -118,7 +123,14 @@ export function Face({ id, className = "", size = 256, eager }) {
         <path className="light" d="M26 38.5v8M74 38.5v8" />
       </svg>
       {hasPhoto(id) && (
-        <Image src={`${COPY ?? ""}/photos/${PHOTOS[id]}`} alt="" width={size} height={size} unoptimized={!!COPY} loading={eager ? "eager" : "lazy"} />
+        <Image
+          src={photoOf(id)}
+          alt=""
+          width={width}
+          height={width}
+          loading={eager ? "eager" : "lazy"}
+          style={at && { objectPosition: at, transformOrigin: at, scale: zoom }}
+        />
       )}
     </span>
   );
@@ -352,10 +364,119 @@ export function Empty({ children }) {
   return <p className="muted small">{children}</p>;
 }
 
+// What teams have announced and others report, a sentence each: the list that team() and player() in lib/stats.js give as news.
+// at: the team whose page it's on, which needs no name there.
+const SAID = {
+  in: ["In", "var(--win)"],
+  sub: ["In", "var(--win)"],
+  stay: ["Stays", "var(--t1)"],
+  out: ["Out", "var(--loss)"],
+  bench: ["Out", "var(--loss)"],
+  news: ["News", "var(--violet)"],
+  report: ["Rumour", "var(--yellow)"],
+};
+export const PlayerLink = ({ p }) =>
+  p.id ? (
+    <Link href={`/player/${p.id}`} prefetch={false} className="strong">
+      {p.name}
+    </Link>
+  ) : (
+    <b>{p.name}</b>
+  );
+export const TeamLink = ({ t, children = t.name, className }) =>
+  t.id ? (
+    <Link href={`/team/${t.id}`} prefetch={false} className={className}>
+      {children}
+    </Link>
+  ) : (
+    <span className={className}>{children}</span>
+  );
+// Where it says so, in a new tab.
+export const Source = ({ a }) => (
+  <a href={a.link} target="_blank" rel="noopener noreferrer" className="inline-link source">
+    {a.by}
+    <ArrowUpRight size={13} aria-label="(in a new tab)" />
+  </a>
+);
+
+function Sentence({ a: { kind, players, text, note, team }, at }) {
+  const [s, is] = players.length > 1 ? ["", "are"] : ["s", "is"];
+  const from = (p) =>
+    p?.from && p.from.id !== at ? (
+      <>
+        {" "}
+        from <TeamLink t={p.from} />
+      </>
+    ) : null;
+  const together = new Set(players.map((p) => p.from?.name)).size < 2; // they come from one team, so it's named once
+  const names = players.map((p, i) => (
+    <Fragment key={p.id ?? p.name}>
+      {i > 0 && (i < players.length - 1 ? ", " : " and ")}
+      <PlayerLink p={p} />
+      {!together && from(p)}
+    </Fragment>
+  ));
+  const named = team.id !== at && <TeamLink t={team} className="strong" />;
+  const first = named && <>{named}: </>;
+  if (text)
+    return (
+      <>
+        {first}
+        {text.split(/\[[^\]]+\]/).map((piece, i) => (
+          <Fragment key={i}>
+            {i > 0 && <PlayerLink p={players[i - 1]} />}
+            {piece}
+          </Fragment>
+        ))}
+      </>
+    );
+  if (note)
+    return (
+      <>
+        {first}
+        {names} {is} {note}
+      </>
+    );
+  if (kind === "out" || kind === "stay")
+    return (
+      <>
+        {names} {kind === "out" ? "leave" : "stay"}
+        {s} {kind === "stay" && named && "with "}
+        {named}
+      </>
+    );
+  return (
+    <>
+      {names} join{s} {named}
+      {kind === "sub" && ` as ${s ? "a substitute" : "substitutes"}`}
+      {together && from(players[0])}
+    </>
+  );
+}
+
+export const Said = ({ list, at }) => (
+  <ul className="said">
+    {list.map((a, i) => {
+      const [label, color] = a.away && !a.text ? SAID.out : SAID[a.kind];
+      return (
+        <li key={i} style={{ "--c": color }}>
+          <span className="chip">{label}</span>
+          <p>
+            <Sentence a={a} at={at} />
+          </p>
+          <small className="muted">
+            {when(a.t)} · <Source a={a} />
+          </small>
+        </li>
+      );
+    })}
+  </ul>
+);
+
 // FUT-style card: role score up top; in front the player, a photo or an avatar, behind them their main agent's art in that agent's
 // colours. Without enough rounds there's no score to show.
 // p: { id, name, team, teamName, teamLogo, role, rolePct, rating, kd, kas, adr, kpr, fkpr, agents, art, then: set when the numbers aren't today's }
-// eager: for an above-the-fold card (a profile hero), so its art isn't lazy-loaded.
+// Someone without an id has no page. eager: for an above-the-fold card (a profile hero), so its art isn't lazy-loaded.
 export function PlayerCard({ p, eager }) {
   const score = p.rolePct ?? null;
   const tier = tierOf(score ?? 0);
@@ -369,10 +490,10 @@ export function PlayerCard({ p, eager }) {
     ["KPR", p.kpr?.toFixed(2)],
     ["FK%", p.fkpr != null ? Math.round(p.fkpr * 100) : null],
   ];
+  const Card = p.id ? Link : "div";
   return (
-    <Link
-      href={`/player/${p.id}`}
-      prefetch={false}
+    <Card
+      {...(p.id && { href: `/player/${p.id}`, prefetch: false })}
       className="pcard"
       style={{ "--c1": c1, "--c2": c2, "--role": color, "--tier": tier.color, "--n": p.name.length }}
       title={p.then && `Numbers from the 90 days up to ${longDate(p.then)}, their last match`}
@@ -397,7 +518,7 @@ export function PlayerCard({ p, eager }) {
         </div>
         <Logo src={p.teamLogo} size={34} />
       </div>
-      <ViewTransition name={`player-${p.id}`} share="morph" default="none">
+      <ViewTransition name={p.id ? `player-${p.id}` : undefined} share="morph" default="none">
         <Face className="pcard-face" id={p.id} eager={eager} />
       </ViewTransition>
       <div className="pcard-info">
@@ -419,7 +540,7 @@ export function PlayerCard({ p, eager }) {
         </div>
       </div>
       <span className="pcard-shine" />
-    </Link>
+    </Card>
   );
 }
 

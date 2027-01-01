@@ -27,6 +27,7 @@ export default async function Image({ params }) {
   const logo = await picture(team?.logo);
   const name = team?.name ?? "Team";
   const history = team?.history ?? [];
+  const players = (team?.players ?? []).filter((p) => !p.exit); // today's
   return new ImageResponse(
     <Frame label={team?.region ? `${team.region} · Valorant` : "Valorant team"} glow={C.cyan}>
       <div style={{ display: "flex", flex: 1, alignItems: "center", gap: 48 }}>
@@ -38,8 +39,8 @@ export default async function Image({ params }) {
               {[team.rank ? `#${team.rank} ${team.region}` : "Unranked", team.rating && `${team.rating} Elo`].filter(Boolean).join(" · ")}
             </div>
           )}
-          {team?.players.length > 0 && (
-            <div style={{ display: "block", fontSize: 30, color: C.muted, marginTop: 12, lineClamp: 2 }}>{team.players.map((p) => p.name).join(" · ")}</div>
+          {players.length > 0 && (
+            <div style={{ display: "block", fontSize: 30, color: C.muted, marginTop: 12, lineClamp: 2 }}>{players.map((p) => p.name).join(" · ")}</div>
           )}
         </div>
       </div>

@@ -5,7 +5,7 @@ import { flushSync } from "react-dom";
 import { Search } from "lucide-react";
 import { plain } from "@/lib/search";
 import { FEW, findTeams, month, winRate } from "@/lib/teams";
-import { Orb, pct, resultOf } from "./ui";
+import { Face, Orb, hasPhoto, pct, resultOf } from "./ui";
 import { Link, useAddress } from "./widgets";
 
 const SORTS = [
@@ -19,7 +19,7 @@ const START = { q: "", region: "All", sort: "rating", more: "0" }; // more: how 
 
 const count = (n) => (n === 1 ? "1 team" : `${n || "No"} teams`);
 
-// teams: { id, name, tag, logo, region, rank, rating, w, l, streak, last, form: [[match, opponent, rf, ra]], players: [[id, name]] }
+// teams: { id, name, tag, logo, region, rank, rating, w, l, streak, last, form: [[match, opponent, rf, ra]], players: [[id or null, name]] }
 export default function TeamFinder({ teams }) {
   // Where most play these days comes first.
   const regions = useMemo(() => {
@@ -125,7 +125,6 @@ const Cards = ({ found }) => (
 function TeamCard({ t, via = [] }) {
   const rate = winRate(t);
   const run = Math.abs(t.streak);
-  const names = t.players.filter(([id]) => via.includes(id)).map(([, name]) => name);
   return (
     <article className="card glow tcard" data-place={t.rank}>
       <div className="row">
@@ -137,11 +136,7 @@ function TeamCard({ t, via = [] }) {
             </Link>
           </h3>
           <p className="small muted">{[t.tag !== t.name && t.tag, !t.rank && `no match since ${month(t.last)}`].filter(Boolean).join(" · ")}</p>
-          {names.length > 0 && (
-            <b className="small tcard-via">
-              {new Intl.ListFormat("en").format(names)} {!t.rank ? "played here last" : names.length > 1 ? "play here" : "plays here"}
-            </b>
-          )}
+          {via.length > 0 && <b className="small tcard-via">with {new Intl.ListFormat("en").format(via)}</b>}
         </div>
       </div>
       <dl style={{ "--won": t.w, "--n": t.w + t.l }}>
@@ -192,11 +187,14 @@ function TeamCard({ t, via = [] }) {
         </ol>
       </div>
       <div className="row wrapflex">
-        {t.players.map(([id, name]) => (
-          <Link key={id} href={`/player/${id}`} prefetch={false} className="chip above" data-via={via.includes(id) ? "" : undefined}>
-            {name}
-          </Link>
-        ))}
+        {t.players.map(([id, name]) => {
+          const Chip = id ? Link : "span"; // someone GRID has no match of has no page
+          return (
+            <Chip key={id ?? name} {...(id && { href: `/player/${id}`, prefetch: false })} className="chip above" data-via={via.includes(name) ? "" : undefined}>
+              {hasPhoto(id) && <Face id={id} size={24} />} {name}
+            </Chip>
+          );
+        })}
         {!t.players.length && <span className="small muted">No current players that we know of.</span>}
       </div>
     </article>

@@ -1,6 +1,6 @@
 import Image from "next/image";
 import { notFound } from "next/navigation";
-import { BriefcaseBusiness, ChartScatter, Crosshair, Radar, Swords, Trophy, Users } from "lucide-react";
+import { BriefcaseBusiness, ChartScatter, Crosshair, Newspaper, Radar, Swords, Trophy, Users } from "lucide-react";
 import { getGameAssets, getPlayer, getPlayers, toCard } from "@/lib/data";
 import { RADAR, radarProfile } from "@/lib/model";
 import { playstyle } from "@/lib/playstyle";
@@ -16,11 +16,14 @@ import {
   RoleChip,
   ROLE_META,
   STAT_LABELS,
+  Said,
+  TeamLink,
   TierBadge,
   hasPhoto,
   longDate,
   ours,
   pct,
+  photoOf,
   resultOf,
   shortDate,
 } from "@/components/ui";
@@ -53,12 +56,12 @@ export default async function PlayerPage({ params }) {
   const [profile, assets] = await Promise.all([getPlayer(id), getGameAssets()]);
   if (!profile) notFound();
 
-  const { name, team, card } = profile;
+  const { name, team, card, gone, news } = profile;
   const row = card.rolePct != null && card; // with 100 rounds or more in 90 days
   const players = await getPlayers(card.until); // everyone in those same days
   const agents = profile.agents.map((a) => ({ ...a, pct: Math.round(a.use * 100) }));
   const { role } = card;
-  const stats = { ...card, id, name, team: team?.name ?? "Free agent", teamName: team?.name, teamLogo: team?.logo, agents, role };
+  const stats = { ...card, id, name, team: team?.name ?? "No team", teamName: team?.name, teamLogo: team?.logo, agents, role };
   const peers = players.filter((p) => p.role === role);
   const ranked = row && peers.length > 5;
   const group = role === "Flex" ? "players" : `${role.toLowerCase()}s`;
@@ -85,8 +88,8 @@ export default async function PlayerPage({ params }) {
             "@type": "Person",
             name: profile.name,
             description: summary(profile, row),
-            ...(profile.team && {
-              memberOf: { "@type": "SportsTeam", name: profile.team.name, url: absolute(`/team/${profile.team.id}`) },
+            ...(team && {
+              memberOf: { "@type": "SportsTeam", name: team.name, ...(team.id && { url: absolute(`/team/${team.id}`) }) },
             }),
           },
         }}
@@ -112,33 +115,45 @@ export default async function PlayerPage({ params }) {
                 {Math.round(stats.rounds)} rounds in {days(card)}
               </span>
             </div>
-            {profile.team && (
-              <Link href={`/team/${profile.team.id}`} prefetch={false} className="row" style={{ width: "fit-content" }}>
-                <Logo src={profile.team.logo} size={34} />
+            {team && (
+              <TeamLink t={team} className="row phero-team">
+                <Logo src={team.logo} size={34} />
                 <span>
-                  <b>{profile.team.name}</b>
-                  <span className="tiny muted" style={{ display: "block" }}>
-                    {profile.team.note}
-                  </span>
+                  <b>{team.name}</b>
+                  <span className="tiny muted">{[team.note, gone?.note].filter(Boolean).join(", ")}</span>
                 </span>
-              </Link>
+              </TeamLink>
             )}
             {credit && (
-              <p className="tiny muted">
-                Photo:{" "}
-                <a href={credit.from} target="_blank" rel="noopener noreferrer" className="inline-link">
-                  {credit.by}
-                </a>
-                ,{" "}
-                <a href={credit.terms} target="_blank" rel="noopener noreferrer" className="inline-link">
-                  {credit.license}
-                </a>
-                , cropped
-              </p>
+              <figure className="phero-photo">
+                <Image src={photoOf(id)} alt={`${name}, the whole photo`} width={640} height={427} sizes="225px" />
+                <figcaption className="tiny muted">
+                  “
+                  <a href={credit.from} target="_blank" rel="noopener noreferrer" className="inline-link">
+                    {credit.title}
+                  </a>
+                  ” by {credit.by},{" "}
+                  <a href={credit.terms} target="_blank" rel="noopener noreferrer" className="inline-link">
+                    {credit.license}
+                  </a>
+                  {credit.cut ? ", cut out of a larger picture" : ". The card and the lists show a part of it"}.
+                </figcaption>
+              </figure>
             )}
           </div>
         </div>
       </section>
+
+      {news.length > 0 && (
+        <section className="card reveal" data-room="news">
+          <CardHead
+            icon={<Newspaper size={18} />}
+            title={`News about ${name}`}
+            info="What teams have announced, with a link to where. A rumour is what others report and no team has confirmed."
+          />
+          <Said list={news} />
+        </section>
+      )}
 
       <div className="split">
         <section className="card reveal among">
@@ -270,13 +285,13 @@ export default async function PlayerPage({ params }) {
               <CardHead icon={<BriefcaseBusiness size={18} />} color="var(--mint)" title="Career" />
               <div className="career">
                 {[profile.team, ...profile.pastTeams].filter(Boolean).map((t, i) => (
-                  <Link key={`${t.id}${i}`} href={`/team/${t.id}`} prefetch={false} data-now={i === 0 && profile.team ? "" : undefined}>
+                  <TeamLink key={i} t={t} className={i === 0 && team ? "now" : undefined}>
                     <Logo src={t.logo} size={26} />
                     <span className="grow">
                       <b>{t.name}</b>
-                      {t.note && <span className="tiny muted">{t.note}</span>}
+                      <span className="tiny muted">{t.note}</span>
                     </span>
-                  </Link>
+                  </TeamLink>
                 ))}
               </div>
             </section>

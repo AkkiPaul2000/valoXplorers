@@ -38,6 +38,11 @@ a {
   text-decoration: underline;
 }
 
+/* A link to where it says so keeps its arrow. */
+.source {
+  white-space: nowrap;
+}
+
 /* To a page that isn't in the copy on GitHub Pages (scripts/copy.mjs) */
 a:not([href]) {
   pointer-events: none;

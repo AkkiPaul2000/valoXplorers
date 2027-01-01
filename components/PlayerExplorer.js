@@ -7,7 +7,7 @@ import { ChartScatter, LayoutGrid, List, Search } from "lucide-react";
 import { correlation, median, ticks } from "@/lib/dots";
 import { plain } from "@/lib/search";
 import DotMap from "./DotMap";
-import { Agent, Logo, PlayerCard, ROLE_META, RoleChip, STAT_LABELS, TierBadge } from "./ui";
+import { Agent, Face, Logo, PlayerCard, ROLE_META, RoleChip, STAT_LABELS, TierBadge, hasPhoto } from "./ui";
 import { Link, Tilt, useAddress } from "./widgets";
 
 const VIEWS = [
@@ -182,7 +182,7 @@ export default function PlayerExplorer({ players, others }) {
                     <td className="num dim">{i + 1}</td>
                     <td>
                       <Link href={`/player/${p.id}`} prefetch={false} className="row" style={{ gap: 10 }}>
-                        <Agent name={p.agents[0]?.agent ?? p.name} size={30} />
+                        {hasPhoto(p.id) ? <Face id={p.id} size={30} /> : <Agent name={p.agents[0]?.agent ?? p.name} size={30} />}
                         <span className="strong">{p.name}</span>
                         <span className="tiny dim">{p.team}</span>
                       </Link>
@@ -223,7 +223,7 @@ export default function PlayerExplorer({ players, others }) {
 const CHIPS = 14;
 function Beyond({ q, words, players, others, none }) {
   const fits = (s) => plain(s).includes(words);
-  const teams = [...new Map(players.filter((p) => fits(p.team) || fits(p.teamName)).map((p) => [p.teamId, p])).values()];
+  const teams = [...new Map(players.filter((p) => p.teamId && (fits(p.team) || fits(p.teamName))).map((p) => [p.teamId, p])).values()];
   const named = others.filter(([, name]) => fits(name)).sort((a, b) => a[1].length - b[1].length); // the closest name is the shortest
   const rest = [...named, ...others.filter(([, name, tag, team]) => !fits(name) && (fits(tag) || fits(team)))];
   return (
@@ -244,7 +244,7 @@ function Beyond({ q, words, players, others, none }) {
           Fewer than 100 rounds in 90 days:
           {rest.slice(0, CHIPS).map(([id, name, team]) => (
             <Link key={id} href={`/player/${id}`} prefetch={false} className="chip">
-              {name} <small className="dim">{team}</small>
+              {hasPhoto(id) && <Face id={id} size={24} />} {name} <small className="dim">{team}</small>
             </Link>
           ))}
           {rest.length > CHIPS && <span>and {rest.length - CHIPS} more</span>}

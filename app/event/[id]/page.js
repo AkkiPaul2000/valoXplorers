@@ -226,17 +226,19 @@ async function withRoles(teams, end) {
   return Promise.all(teams.map(full));
 }
 
-// A row of players: a photo or an avatar, their name and the sign of their role. A dashed place is for someone still to come.
+// A row of players: a photo or an avatar, their name and the sign of their role. A dashed place is for someone still to come, and someone GRID
+// has no match of has no page.
 const Five = ({ players, open = 0 }) => (
   <div className="roster-five">
     {players.map((p) => {
       const { color, Icon } = ROLE_META[p.role] ?? ROLE_META.Unknown;
+      const Box = p.id ? Link : "div";
       return (
-        <Link key={p.id} href={`/player/${p.id}`} prefetch={false} className="above" style={{ "--c": color, "--n": p.name.length }}>
+        <Box key={p.id ?? p.name} {...(p.id && { href: `/player/${p.id}`, prefetch: false })} className="above" style={{ "--c": color, "--n": p.name.length }}>
           <Face id={p.id} size={64} />
           <b>{p.name}</b>
           <Icon size={20} className="ink" aria-label={p.role} />
-        </Link>
+        </Box>
       );
     })}
     {Array.from({ length: open }, (_, i) => (
@@ -245,10 +247,10 @@ const Five = ({ players, open = 0 }) => (
   </div>
 );
 
-// A team with its players: who played its last map or, before the teams are out (t.why), who's left of them.
+// A team with its players: who played its last map here or, before the teams are out (t.why), who's in it today.
 function Roster({ t }) {
-  const open = t.why ? 5 - t.players.length : 0;
-  const gone = { 1: "the fifth has", 5: "all five have" }[open] ?? "the others have";
+  const players = t.players.filter((p) => !p.sub);
+  const open = t.why ? 5 - players.length : 0;
   return (
     <div className={`card roster${t.id ? " glow" : ""}${t.why ? " event-tbd" : ""}`}>
       <div className="row">
@@ -280,15 +282,11 @@ function Roster({ t }) {
           <span className="tiny muted">{t.rank ? `#${t.rank} in ${t.region}` : t.region}</span>
         </div>
       </div>
-      {(t.players.length > 0 || t.why) && <Five players={t.players} open={open} />}
-      {!t.players.length && !(t.why && t.rating) ? (
-        <p className="tiny muted">No lineup on record</p>
+      {(players.length > 0 || t.why) && <Five players={players} open={open} />}
+      {!players.length ? (
+        <p className="tiny muted">No lineup yet that we know of</p>
       ) : (
-        open > 0 && (
-          <p className="tiny muted">
-            {open} more to come: {gone} played elsewhere since
-          </p>
-        )
+        open > 0 && <p className="tiny muted">{open > 1 ? `The other ${open} aren't` : "The fifth isn't"} known yet</p>
       )}
     </div>
   );
@@ -304,7 +302,7 @@ function Teams({ teams, field }) {
         title={field ? "Likely teams" : `${teams.length} teams`}
         sub={[
           field
-            ? "The schedule doesn't name the teams yet. Why we expect each one is under its name. The players are from its last match, without anyone who has played elsewhere since."
+            ? "The schedule doesn't name the teams yet. Why we expect each one is under its name. The players are who's in it today: from its last match, and as announced since."
             : "The highest-rated first, each with the five who played its last map.",
           teams.some((t) => t.rating && !t.rank) && "Only teams with a match in the last 120 days have a rank.",
         ]

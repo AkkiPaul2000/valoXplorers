@@ -17,7 +17,22 @@ import {
 } from "@/lib/data";
 import { HEADLINES, getNews, headlineOf, withRoles } from "@/lib/news";
 import { Favourites, MatchCard, MatchRow, Outage } from "@/components/live";
-import { CardHead, EventCard, Face, Grade, JsonLd, Orb, Page, PlayerCard, ROLE_META, SectionHead, TeamSide, shortDate } from "@/components/ui";
+import {
+  CardHead,
+  EventCard,
+  Face,
+  Grade,
+  JsonLd,
+  Orb,
+  Page,
+  PlayerCard,
+  ROLE_META,
+  SectionHead,
+  Source,
+  TeamLink,
+  TeamSide,
+  shortDate,
+} from "@/components/ui";
 import Sim from "@/components/Sim";
 import { AutoRefresh, CountUp, Countdown, Link, Tilt } from "@/components/widgets";
 import { LIVE_NOW, SITE_NAME, absolute, pageMeta } from "@/lib/site";
@@ -132,34 +147,41 @@ async function Headlines() {
   );
 }
 
-// One of the newest moves: a team, who's new there and how their first match went.
+// One of the newest moves: a team, who's new there and how their first match went or, before that, who announced it.
 const Move = ({ m }) => (
   <article className="card glow news-card">
     <div className="row">
       <Orb src={m.team.logo} size={56} name={m.team.name} />
       <div className="grow">
         <h3>
-          <Link href={`/team/${m.team.id}`} prefetch={false} className="stretch">
+          <TeamLink t={m.team} className={m.team.id && "stretch"}>
             {headlineOf(m)}
-          </Link>
+          </TeamLink>
         </h3>
-        <Link href={`/match/${m.id}`} prefetch={false} className="small muted above">
-          <b className={m.win ? "win" : "loss"}>
-            {m.win ? "Won" : "Lost"} {m.rf}–{m.ra}
-          </b>{" "}
-          against {m.opponent}, {shortDate(m.date)}
-        </Link>
+        {m.first ? (
+          <Link href={`/match/${m.first.id}`} prefetch={false} className="small muted above">
+            <b className={m.first.win ? "win" : "loss"}>
+              {m.first.win ? "Won" : "Lost"} {m.first.rf}–{m.first.ra}
+            </b>{" "}
+            against {m.first.opponent}, {shortDate(m.first.date)}
+          </Link>
+        ) : (
+          <span className="small muted above">
+            {shortDate(m.date)}, says <Source a={m.players[0]} />
+          </span>
+        )}
       </div>
     </div>
     <div className="roster-five">
       {m.players.map((p) => {
         const { color, Icon } = ROLE_META[p.role];
+        const Box = p.id ? Link : "div";
         return (
-          <Link key={p.id} href={`/player/${p.id}`} prefetch={false} className="above" style={{ "--c": color, "--n": p.name.length }}>
+          <Box key={p.id ?? p.name} {...(p.id && { href: `/player/${p.id}`, prefetch: false })} className="above" style={{ "--c": color, "--n": p.name.length }}>
             <Face id={p.id} size={64} />
             <Icon size={20} className="ink" aria-label={p.role} />
             <b>{p.name}</b>
-          </Link>
+          </Box>
         );
       })}
     </div>
@@ -171,7 +193,7 @@ async function News() {
   if (!HEADLINES && !moves.length) return null;
   return (
     <section className="stack reveal" data-room="news">
-      <SectionHead icon={<Newspaper size={18} />} title="Latest news" sub="Who turned up for a new team, and how their first match went.">
+      <SectionHead icon={<Newspaper size={18} />} title="Latest news" sub="Who moved where, and how their first match went.">
         <Link href="/news" className="btn">
           All news <ArrowRight size={16} />
         </Link>
@@ -183,7 +205,7 @@ async function News() {
       )}
       <div className="grid g3">
         {moves.map((m) => (
-          <Move key={`${m.id} ${m.team.id}`} m={m} />
+          <Move key={m.key} m={m} />
         ))}
       </div>
     </section>

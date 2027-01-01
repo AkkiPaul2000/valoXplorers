@@ -54,9 +54,9 @@ const STEPS = [
     "Role vs role",
     `About ${pts(WEIGHTS.players)} points per σ`,
     <>
-      The lineup is the five on the server; before the match, the five who played last. Each player gets a role from the agents they play and a score from 90
-      days of numbers, weighted for that role: a duelist for opening rounds, a sentinel for staying alive. Players meet role by role, and the average gap moves
-      the chance, though not by much, as the rating already knows how good they are.
+      The lineup is the five on the server; before the match, who&apos;s in the team today, with the signings it has announced. Each player gets a role from the
+      agents they play and a score from 90 days of numbers, weighted for that role: a duelist for opening rounds, a sentinel for staying alive. Players meet role
+      by role, and the average gap moves the chance, though not by much, as the rating already knows how good they are.
     </>,
   ],
   [

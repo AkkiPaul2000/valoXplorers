@@ -214,7 +214,7 @@
   }
 }
 
-/* ---------- A team's page: the five of its last map, and under a card where that player went ---------- */
+/* ---------- A team's page: who plays for it, and under a card where someone new is from ---------- */
 .tfive > div {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -240,6 +240,38 @@
   display: inline-block;
   margin: 0 1px;
   vertical-align: -4px;
+}
+
+/* What's new beside who has left. */
+.tnews {
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  align-items: start;
+}
+
+.tface {
+  width: 52px;
+  height: 52px;
+  border-radius: 16px;
+  background: var(--surface-2);
+}
+
+#left .list-row small {
+  display: block;
+}
+
+#left .list-row > :last-child {
+  max-width: 50%;
+  text-align: right;
+}
+
+#left .list-row .logo {
+  display: inline-block;
+  margin: 0 2px;
+  vertical-align: -4px;
+}
+
+#left a:hover {
+  color: var(--accent-ink);
 }
 
 /* Everyone who has played for it. */
@@ -304,6 +336,16 @@
 @media (min-width: 961px) {
   .tfive {
     grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+
+  .tfive:has(> :last-child:nth-child(6)) {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 960px) {
+  .tnews {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 

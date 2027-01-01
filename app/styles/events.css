@@ -587,7 +587,7 @@
   gap: 8px;
 }
 
-.roster-five a {
+.roster-five :is(a, div) {
   display: grid;
   gap: 6px;
   text-align: center;
@@ -604,11 +604,12 @@
 }
 
 /* The sign of their role sits in the corner of the picture. */
-.roster-five a > :is(.face, svg) {
+.roster-five > * > :is(.face, svg) {
   grid-area: 1 / 1;
 }
 
-.roster-five a > svg {
+.roster-five > * > svg {
+  z-index: 1; /* over a photo, which is a layer of its own once it's cropped */
   place-self: end;
   margin: 0 4px 4px 0;
   padding: 4px;
