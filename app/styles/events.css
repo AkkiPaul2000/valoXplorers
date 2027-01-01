@@ -1,4 +1,5 @@
-/* Tournaments: cards, stage flow, standings, best players and rosters. */
+/* Tournaments: cards, the season strip, stage flow, standings, best players and rosters. */
+
 /* ---------- Tournament list ---------- */
 .ecard {
   display: grid;
@@ -14,16 +15,53 @@
   min-width: 0;
 }
 
-.ecard .small {
+.ecard > div > .small {
   gap: 14px;
 }
 
-.ecard .small b {
+.ecard > div b {
   color: var(--text);
 }
 
 .ecard .live-dot {
   background: var(--c);
+}
+
+/* "LOUD won", over the tournament's name: that also says it's over, so there's no need for the chip. */
+.ecard .row:has(.ecard-won) > .chip {
+  display: none;
+}
+
+.ecard-won {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 700;
+  color: var(--win-ink);
+}
+
+.ecard-won b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ecard-won > span:empty {
+  display: none; /* no logo */
+}
+
+/* Who's likely to play: their logos, and the name of a team without one. */
+.crests {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 7px;
+  margin-top: 4px;
+}
+
+.crests b {
+  padding: 1px 7px;
+  border-radius: 7px;
+  background: var(--surface-2);
 }
 
 /* The big ones keep some of the halftone at rest. In a row their logos line up at the top, their dates at the bottom. */
@@ -48,13 +86,13 @@
   font-weight: 800;
 }
 
-.ecard.big .small {
+.ecard.big > div > .small {
   flex-wrap: wrap;
   gap: 2px 14px;
   font-size: 15px;
 }
 
-.ecard.big .small b {
+.ecard.big > div > .small b {
   font-family: var(--display);
   font-weight: 850;
   font-stretch: 118%;
@@ -62,11 +100,63 @@
   color: light-dark(oklch(from var(--accent) 0.6 c h), var(--accent));
 }
 
-/* The season strip: time runs left to right, 10px a day (PX in components/Season.js). */
+.ecard.big .ecard-won {
+  font-size: 15px;
+}
+
+.ecard.big .crests {
+  gap: 8px 11px;
+  margin-top: 8px;
+}
+
+.ecard.big .crests .logo {
+  width: 28px;
+  height: 28px;
+}
+
+/* What's next, with its teams by name. */
+.enext {
+  display: grid;
+  align-content: start;
+  gap: 16px;
+}
+
+.enext::before {
+  opacity: 0.4;
+}
+
+.enext h3 {
+  margin-bottom: 4px;
+  font-size: 1.5rem;
+  font-weight: 800;
+}
+
+.enext ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(max(140px, 15%), 1fr));
+  gap: 10px 14px;
+  list-style: none;
+}
+
+.enext li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  font-weight: 650;
+  line-height: 1.2;
+}
+
+.enext li > :last-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The season strip: time runs left to right, 10px a day (PX in components/Season.js). From the top: today's flag, the months, the tournaments. */
 .season-scroll {
   position: relative;
-  margin: 0 -22px 12px;
-  padding: 0 22px 12px;
+  margin: 0 -22px;
+  padding: 0 22px 2px;
   overflow-x: auto;
   overscroll-behavior-x: contain;
   scrollbar-width: thin;
@@ -76,14 +166,14 @@
   --day: 10px;
   position: relative;
   width: calc(var(--days) * var(--day));
-  height: calc(var(--lanes) * 50px + 40px);
+  height: calc(var(--lanes) * 50px + 66px);
   list-style: none;
 }
 
 .season li {
   position: absolute;
   left: calc(var(--at) * var(--day));
-  top: calc(var(--lane) * 50px + 40px);
+  top: calc(var(--lane) * 50px + 66px);
 }
 
 .season .month,
@@ -96,19 +186,13 @@
 
 .season .month {
   width: calc(var(--len) * var(--day));
-  padding: 0 10px;
+  padding: 28px 10px 0;
   border-left: 1px solid var(--line);
   color: var(--muted);
 }
 
 .season .month:first-child {
   border: 0;
-}
-
-.season-scroll + p a {
-  color: var(--text);
-  font-weight: 700;
-  text-decoration: underline;
 }
 
 /* Names stay in view while their bar does. */
@@ -118,7 +202,7 @@
   left: 0;
 }
 
-/* The line sits under the names; its flag sits over the months. */
+/* The line sits under the names, and under its own flag. */
 .season .today {
   display: grid;
   grid-template-columns: 0;
@@ -187,7 +271,8 @@
   justify-self: start;
 }
 
-.season-key {
+/* What the colours of the strip and of the players stand for. */
+.event-key {
   display: flex;
   flex-wrap: wrap;
   gap: 4px 14px;
@@ -196,13 +281,17 @@
   color: var(--muted);
 }
 
-.season-key i {
+.event-key i {
   display: inline-block;
   width: 10px;
   height: 10px;
   margin-right: 3px;
   border-radius: 50%;
   background: light-dark(oklch(from var(--c) 0.66 c h), var(--c));
+}
+
+.event-key svg {
+  vertical-align: -3px;
 }
 
 /* ---------- Tournament page ---------- */
@@ -246,6 +335,70 @@
   font-size: 1.35rem;
   letter-spacing: -0.02em;
   line-height: 1.25;
+}
+
+/* The winner's plate, in the gold of first place. */
+.ehero-won {
+  position: relative;
+  display: grid;
+  gap: 12px 24px;
+  padding: 16px 20px;
+  border-radius: 20px;
+  isolation: isolate;
+  color: var(--on);
+  background: var(--accent);
+}
+
+.ehero-won::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  color: color-mix(in oklab, var(--accent) 78%, var(--orange));
+  background: var(--dots) 0 0 / 14px 14px;
+  mask: linear-gradient(90deg, transparent 12%, #000);
+}
+
+.ehero-won a:hover {
+  color: inherit;
+  text-decoration: underline;
+}
+
+.ehero-won a:focus-visible {
+  outline-color: currentColor;
+}
+
+.ehero-won .roster-five {
+  color-scheme: dark;
+}
+
+.ehero-won .roster-five .face {
+  background: var(--surface-2);
+}
+
+.ehero-won .wrapflex {
+  gap: 10px 32px;
+}
+
+.ehero-won .display {
+  font-size: clamp(1.25rem, 5.4vw, 1.9rem);
+  font-weight: 850;
+  font-stretch: 120%;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+
+/* The five who won it stand beside their team. */
+@media (min-width: 721px) {
+  .ehero-won:has(.roster-five) {
+    grid-template-columns: 1fr minmax(0, 380px);
+    align-items: center;
+  }
+
+  .ehero-won .roster-five {
+    grid-area: 1 / 2 / 3 / 3;
+  }
 }
 
 /* Stages in order. One dot is one match on its day: filled once it's played, red while it's live. */
@@ -341,20 +494,29 @@
   animation: float 1.2s ease-in-out infinite;
 }
 
+/* Group tables: as many beside each other as have room for all their columns. */
+.event-tables {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr));
+  gap: 22px 34px;
+}
+
 /* ---------- Best players ---------- */
 .star {
   display: grid;
-  grid-template-columns: 20px 44px minmax(0, 1fr) auto auto;
+  grid-template-columns: 20px 48px minmax(0, 1fr) auto auto;
 }
 
-.star > :is(img, .initial) {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
+.star > .face {
+  width: 48px;
+  height: 48px;
   border-radius: 14px;
-  object-fit: cover;
-  background: var(--surface-2);
+}
+
+/* A face on a tile in its own colour: the role they played, or the section's. */
+.star > .face,
+.roster-five .face {
+  padding-top: 8%;
+  background: linear-gradient(170deg, color-mix(in oklab, var(--tone) 38%, var(--solid)), color-mix(in oklab, var(--tone) 80%, var(--solid)));
 }
 
 .star .grow,
@@ -374,6 +536,10 @@
 }
 
 /* ---------- Rosters ---------- */
+.rosters {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+}
+
 .roster {
   display: grid;
   align-content: start;
@@ -381,13 +547,84 @@
   padding: 18px;
 }
 
+/* What isn't settled is in outline, like a match that's still to be played. */
+.event-tbd {
+  border-style: dashed;
+  border-color: var(--line-2);
+}
+
+/* Places nobody is known for. */
+.roster-open {
+  place-content: center;
+  gap: 2px;
+  text-align: center;
+  color: var(--muted);
+}
+
+.roster-open b {
+  font-size: 2.4rem;
+  font-weight: 850;
+  color: var(--text);
+}
+
 .roster h3 {
   text-wrap: balance;
   overflow-wrap: anywhere;
 }
 
-.roster .row.wrapflex {
+.roster .right > * {
+  display: block;
+}
+
+.roster .right b {
+  font-size: 1.3rem;
+  color: var(--text);
+}
+
+.roster-five {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.roster-five a {
+  display: grid;
   gap: 6px;
+  text-align: center;
+}
+
+.roster-five .face,
+.roster-five i {
+  aspect-ratio: 1;
+  border-radius: 16px;
+}
+
+.roster-five i {
+  border: 2px dashed var(--line-2);
+}
+
+/* The sign of their role sits in the corner of the picture. */
+.roster-five a > :is(.face, svg) {
+  grid-area: 1 / 1;
+}
+
+.roster-five a > svg {
+  place-self: end;
+  margin: 0 4px 4px 0;
+  padding: 4px;
+  border-radius: 50%;
+  background: var(--solid);
+}
+
+/* A long name gets narrower letters, not a cut: about 0.0067 of the font size a letter for each percent of width. */
+.roster-five b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--display);
+  font-size: 12px;
+  font-weight: 700;
+  font-stretch: clamp(50%, 580% / var(--n), 105%);
 }
 
 .roster .stretch:focus-visible {
@@ -427,7 +664,7 @@
 
 @media (max-width: 720px) {
   .star {
-    grid-template-columns: 20px 44px minmax(0, 1fr) auto;
+    grid-template-columns: 20px 48px minmax(0, 1fr) auto;
   }
 
   .star-stats {
@@ -439,14 +676,6 @@
   .season-scroll {
     margin-inline: -18px;
     padding-inline: 18px;
-  }
-
-  .card-head:has(.season-key) {
-    flex-wrap: wrap;
-  }
-
-  .season-key {
-    flex-basis: 100%;
   }
 
   .ehero-top {

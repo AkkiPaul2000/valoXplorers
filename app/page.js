@@ -1,7 +1,23 @@
-import { ArrowRight, Check, FlaskConical, Swords, Target, Trophy, Users } from "lucide-react";
-import { getAnalysis, getEvents, getGameAssets, getPlayers, getRankings, getResults, getUpcoming, getUpdated, isLive, known, toCard } from "@/lib/data";
+import { Suspense } from "react";
+import { ArrowRight, ArrowUpRight, Check, FlaskConical, Newspaper, Swords, Target, Trophy, Users } from "lucide-react";
+import {
+  getAnalysis,
+  getEvents,
+  getGameAssets,
+  getMoves,
+  getPlayer,
+  getPlayers,
+  getRankings,
+  getResults,
+  getUpcoming,
+  getUpdated,
+  isLive,
+  known,
+  toCard,
+} from "@/lib/data";
+import { HEADLINES, getNews, headlineOf, withRoles } from "@/lib/news";
 import { Favourites, MatchCard, MatchRow, Outage } from "@/components/live";
-import { EventCard, Grade, JsonLd, Page, PlayerCard, SectionHead, TeamSide } from "@/components/ui";
+import { CardHead, EventCard, Face, Grade, JsonLd, Orb, Page, PlayerCard, ROLE_META, SectionHead, TeamSide, shortDate } from "@/components/ui";
 import Sim from "@/components/Sim";
 import { AutoRefresh, CountUp, Countdown, Link, Tilt } from "@/components/widgets";
 import { LIVE_NOW, SITE_NAME, absolute, pageMeta } from "@/lib/site";
@@ -97,6 +113,83 @@ async function RoleStars() {
   );
 }
 
+// VLR's newest headlines, when they're switched on.
+async function Headlines() {
+  const news = await getNews();
+  return (
+    news.length > 0 && (
+      <div className="card">
+        <CardHead title="Headlines from VLR.gg" />
+        {news.slice(0, 5).map((n) => (
+          <a key={n.url} href={n.url} target="_blank" rel="noopener noreferrer" className="list-row">
+            <b className="grow">{n.title}</b>
+            <span className="small muted">{n.date && shortDate(n.date)}</span>
+            <ArrowUpRight size={17} aria-label="in a new tab" />
+          </a>
+        ))}
+      </div>
+    )
+  );
+}
+
+// One of the newest moves: a team, who's new there and how their first match went.
+const Move = ({ m }) => (
+  <article className="card glow news-card">
+    <div className="row">
+      <Orb src={m.team.logo} size={56} name={m.team.name} />
+      <div className="grow">
+        <h3>
+          <Link href={`/team/${m.team.id}`} prefetch={false} className="stretch">
+            {headlineOf(m)}
+          </Link>
+        </h3>
+        <Link href={`/match/${m.id}`} prefetch={false} className="small muted above">
+          <b className={m.win ? "win" : "loss"}>
+            {m.win ? "Won" : "Lost"} {m.rf}–{m.ra}
+          </b>{" "}
+          against {m.opponent}, {shortDate(m.date)}
+        </Link>
+      </div>
+    </div>
+    <div className="roster-five">
+      {m.players.map((p) => {
+        const { color, Icon } = ROLE_META[p.role];
+        return (
+          <Link key={p.id} href={`/player/${p.id}`} prefetch={false} className="above" style={{ "--c": color, "--n": p.name.length }}>
+            <Face id={p.id} size={64} />
+            <Icon size={20} className="ink" aria-label={p.role} />
+            <b>{p.name}</b>
+          </Link>
+        );
+      })}
+    </div>
+  </article>
+);
+
+async function News() {
+  const moves = await withRoles((await getMoves()).slice(0, 3), getPlayer);
+  if (!HEADLINES && !moves.length) return null;
+  return (
+    <section className="stack reveal" data-room="news">
+      <SectionHead icon={<Newspaper size={18} />} title="Latest news" sub="Who turned up for a new team, and how their first match went.">
+        <Link href="/news" className="btn">
+          All news <ArrowRight size={16} />
+        </Link>
+      </SectionHead>
+      {HEADLINES && (
+        <Suspense>
+          <Headlines />
+        </Suspense>
+      )}
+      <div className="grid g3">
+        {moves.map((m) => (
+          <Move key={`${m.id} ${m.team.id}`} m={m} />
+        ))}
+      </div>
+    </section>
+  );
+}
+
 export default async function Home() {
   const [upcoming, results, events, players] = await Promise.all([getUpcoming(), getResults(), getEvents(), getPlayers()]);
   const prize = Object.fromEntries(events.map((e) => [e.id, e.prizeValue]));
@@ -159,8 +252,13 @@ export default async function Home() {
       {cups.length > 0 && (
         <section className="stack reveal" data-room="events">
           <SectionHead icon={<Trophy size={18} />} title={ongoing.length ? "On now" : "Coming up"}>
-            <span className="row" style={{ gap: 14 }}>
+            <span className="row wrapflex" style={{ gap: 14 }}>
               {!next.length && fresh}
+              {!ongoing.length && (
+                <Link href="/pickem#cups" className="btn">
+                  Call who wins <Target size={16} />
+                </Link>
+              )}
               <Link href="/events" className="btn">
                 All tournaments <ArrowRight size={16} />
               </Link>
@@ -173,6 +271,8 @@ export default async function Home() {
           </div>
         </section>
       )}
+
+      <News />
 
       {players.length > 0 && (
         <section className="stack reveal" data-room="players">

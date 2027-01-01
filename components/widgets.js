@@ -35,8 +35,13 @@ function AppLink({ prefetch, onMouseEnter, onMouseLeave, onFocus, onBlur, onTouc
   );
 }
 
-// Next's router can't read the files of the copy on GitHub Pages, so there a link loads the whole page.
-const CopyLink = ({ prefetch, href, ...props }) => <a {...props} href={href.startsWith("/") ? COPY + href : href} />;
+// Next's router can't read the files of the copy on GitHub Pages, so there a link loads the whole page. To what isn't in the copy
+// there's no link: scripts/copy.mjs takes those out of the HTML, and for the cards that the team finder draws later PAGES has what there is.
+function CopyLink({ prefetch, href, ...props }) {
+  const here = href.startsWith("/");
+  const gone = here && globalThis.PAGES && !globalThis.PAGES.has(href.split("#")[0]);
+  return <a {...props} href={gone ? undefined : here ? COPY + href : href} />;
+}
 
 export const Link = COPY ? CopyLink : AppLink;
 
@@ -51,7 +56,7 @@ export function NotInCopy() {
 }
 
 // Detail pages light up the section they belong to.
-const PARENT = { "/match/": "/matches", "/results": "/matches", "/event/": "/events", "/player/": "/players", "/team/": "/rankings" };
+const PARENT = { "/match/": "/matches", "/results": "/matches", "/event/": "/events", "/player/": "/players", "/team/": "/teams" };
 
 export function useSection() {
   const path = usePathname();
@@ -397,6 +402,37 @@ export function Landing() {
 }
 
 // ---------- Filtering ----------
+
+// What's chosen in a view, kept in the address after "#", so Back returns to the same view and it can be shared. start: each choice
+// before there is one. fits: whether a value from the address makes sense for a key.
+export function useAddress(start, fits) {
+  const [state, setState] = useState(start);
+  const own = useRef(null); // the last hash read or written: only another one is news, or it would undo what was typed meanwhile
+  useLayoutEffect(() => {
+    const read = () => {
+      const hash = location.hash.slice(1);
+      if (hash === own.current) return;
+      own.current = hash;
+      const saved = [...new URLSearchParams(hash)].filter(([key, value]) => Object.hasOwn(start, key) && fits(key, value));
+      setState({ ...start, ...Object.fromEntries(saved) });
+    };
+    // For a link to this page no other event fires, and Next changes the address where React doesn't allow an update yet.
+    const later = () => queueMicrotask(read);
+    read();
+    window.navigation?.addEventListener("currententrychange", later);
+    return () => window.navigation?.removeEventListener("currententrychange", later);
+  }, []);
+  useEffect(() => {
+    const hash = new URLSearchParams(Object.entries(state).filter(([key, value]) => value !== start[key])).toString();
+    if (hash === location.hash.slice(1)) return undefined;
+    const id = setTimeout(() => {
+      own.current = hash;
+      history.replaceState(null, "", hash ? `#${hash}` : location.pathname);
+    }, 250);
+    return () => clearTimeout(id);
+  }, [state]);
+  return [state, (change) => setState((s) => ({ ...s, ...change }))];
+}
 
 // Pill buttons that hide children whose data-<attr> tokens don't include the chosen value.
 // Values must be CSS-safe slugs; "all" shows everything.

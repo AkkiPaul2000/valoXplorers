@@ -427,10 +427,12 @@ a.chip:hover {
   color: #4a506f;
 }
 
+/* The plate is pale in both themes and some marks are white, so they get an edge. */
 .logo-orb img {
   width: 68%;
   height: 68%;
   object-fit: contain;
+  filter: drop-shadow(0 0 1px rgb(17 20 43 / 0.5));
 }
 
 /* A logo that doesn't load shows initials on a plate and nothing elsewhere, not the browser's broken-image icon. */

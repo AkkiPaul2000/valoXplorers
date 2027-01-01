@@ -115,6 +115,18 @@
   --accent: var(--pink);
 }
 
+:root:has(.nav [href$="/news"][aria-current]),
+[data-room="news"],
+.nav [href$="/news"] {
+  --accent: var(--blue);
+}
+
+:root:has(.nav [href$="/teams"][aria-current]),
+[data-room="teams"],
+.nav [href$="/teams"] {
+  --accent: var(--mint);
+}
+
 :root:has(.nav [href$="/players"][aria-current]),
 [data-room="players"],
 .nav [href$="/players"] {

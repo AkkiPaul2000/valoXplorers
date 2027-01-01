@@ -35,7 +35,8 @@ npm run build && npm start
 
 GRID's [Open Access terms](https://grid.gg/riot-open-access/) decide what this project can be. In short:
 
-- **No betting.** No odds, no prices, no links to bookmakers, no "value" picks. The site shows win chances, for fun.
+- **No betting.** No odds, no prices, no links to bookmakers, no "value" picks. The site shows win chances, for fun. Visitors' own
+  calls (`/pickem`) are free: nothing is staked or won, and they stay in the browser.
 - **No model may be trained, tuned, tested or graded on the data** without GRID's written approval. So the weights in
   `lib/model.js` stay as they were set before the site used this data, nothing measures how often they were right, and the
   site says so.
@@ -49,13 +50,15 @@ GRID's [Open Access terms](https://grid.gg/riot-open-access/) decide what this p
 
 ## Pages
 
-- `/` — the featured match, which you can play a hundred times, what's up next, the clearest favourites, live tournaments, the best player in each role
+- `/` — the featured match, which you can play a hundred times, what's up next, the latest news, the clearest favourites, live tournaments, the best player in each role
 - `/matches`, `/results` — the schedule by day, by tournament if you like, with the win chance on every match ahead; and what's been played
 - `/match/[id]` — **the call** and the case for and against it; **why this number**, a walk from 50–50 through everything that moved it, where each step can be switched off; **what if**; a **veto lab**; role duels, map by map, attack and defence, form, past meetings. Once it's on: the score, round by round, and a scoreboard
-- `/pickem` — call matches before you see the win chance, and get graded as results come in; saved in your browser. With GRID's approval (see above), `RACE` in `lib/pickem.js` brings back the race against the model
-- `/events`, `/event/[id]` — the season on one strip; each tournament's stages, standings and best players
-- `/players`, `/player/[id]` — everyone with 100 rounds in 90 days, as a card, on a map of any two stats, or in a table; one player against all others in the role
-- `/rankings`, `/team/[id]` — ratings by region; a team's rating over time, its map pool and its lineup
+- `/pickem` — call who wins a tournament, or matches before you see the win chance, and get graded as results come in; saved in your browser. With GRID's approval (see above), `RACE` in `lib/pickem.js` brings back the race against the model
+- `/events`, `/event/[id]` — the season on one strip; each tournament's stages, standings, best players and winner; and before GRID names the teams, who's likely to play and why
+- `/news` — who changed teams, the latest wins with their map scores, and who's in form
+- `/teams`, `/team/[id]` — every team of the last two years, to find by its name, its tag or one of its players; a team's rating over time, its win rate, its map pool, its lineup and everyone who has played for it
+- `/players`, `/player/[id]` — everyone with 100 rounds in 90 days, as a card, on a map of any two stats, or in a table (the search finds the others too); one player against all others in the role. Someone who hasn't played lately is shown as they were after their last match, with the date
+- `/rankings` — ratings by region, and your own top ten beside them
 - `/model` — how the win chance works, and its limits
 
 ## The win chance
@@ -81,7 +84,7 @@ finished match once a day for three days, because GRID corrects some. Live data 
 Matches older than two years are dropped.
 
 A match GRID calls inaccurate counts when its maps add up to its score, and its page says so. Photos, countries and real names
-aren't part of Open Access, and not every match has a veto. A new agent gets its role from the game's own data, and its picture
+aren't part of Open Access (see below), and not every match has a veto. A new agent gets its role from the game's own data, and its picture
 once its number is in `AGENT_IDS` (`components/ui.js`).
 
 Pages read that store through `lib/data.js` and are drawn anew for every visit, which takes milliseconds. An open page
@@ -92,6 +95,21 @@ on GitHub is one too, for a few minutes every three hours.
 Agent portraits, colours, roles and map art come from [valorant-api.com](https://valorant-api.com). The pictures go through the
 site's own address (`rewrites` in `next.config.mjs`), because Next's image optimizer gives an outside one only 7 seconds, and the
 originals are up to 5 MB. So the very first visit can wait half a minute for some of them. After that they're kept for a month.
+
+## What GRID doesn't have
+
+- **Photos of players.** A card shows an avatar until there's a photo. To add one, put it into `public/photos/` as
+  `<number>.jpg` (or png, webp, avif), where the number is the one in the player's address (`/player/90`), and start or build the
+  site again. 640 pixels wide is plenty, with the head in the upper half; a cut-out with a transparent background works too. Only use
+  photos you're allowed to publish. `credits.json` in that folder holds who took a photo and its licence, which the player's page then
+  shows. The two that are there come from Wikimedia Commons, which has free photos of hardly any Valorant pros.
+- **Headlines.** `/news` tells what the matches themselves say: who turned up in a new team, who won and who's in form. So a move
+  shows once the player has played for the new team, not when it's announced. `lib/news.js` can also put the headlines of VLR.gg's
+  RSS feed on top, but that's switched off: VLR's terms want written permission (community@vlr.gg) before a program reads the site.
+  With it, set `HEADLINES` to `true`. It asks for the feed at most every half hour, and only shows a title, a day and a link.
+- **Who plays in a tournament that's weeks away.** `field` in `lib/stats.js` works it out from who won the qualifiers and, for the
+  Kickoffs, from the partner teams in `lib/partners.js`. The partners of 2027 are in it, with the sources. Each winter, add the next
+  season's; without them it goes by who played the last time. Masters and Champions show the best-rated teams of each region.
 
 ## The copy on GitHub Pages
 
@@ -108,8 +126,8 @@ To set it up:
 Good to know:
 
 - Scores and chances are as old as the copy. Start times count on in the browser.
-- It has the lists and everything they link to, then older matches until it's 500 MB (GitHub's limit is 1 GB). Names of
-  what isn't in it are plain text there.
+- It has the lists, every team, every player the search finds, and then older matches until it's 800 MB (GitHub's limit is
+  1 GB). Names of what isn't in it are plain text there.
 - When something goes wrong, the last copy stays up and the run says why.
 - Between runs GitHub keeps the matches encrypted with your key, as anyone could read that cache otherwise.
 - GitHub pauses the schedule after 60 days without activity here. Actions → Every 3 hours has a button to resume it.
@@ -140,8 +158,9 @@ background is a field of dots that swells into a different figure for each secti
 ## SEO
 
 Every page has its own title, description, canonical URL and one `h1`. Matches, teams, players and tournaments have a share card
-of their own, and add breadcrumbs and structured data. `/sitemap.xml` lists the sections, upcoming and recent matches, running tournaments, ranked teams and the
-top 150 players; `/robots.txt` points to it. Metadata always renders in `<head>` (`htmlLimitedBots` in `next.config.mjs`).
+of their own, and add breadcrumbs and structured data. `/sitemap.xml` lists the sections, upcoming and recent matches, running and
+upcoming tournaments, ranked teams and the top 150 players; `/robots.txt` points to it. Metadata always renders in `<head>`
+(`htmlLimitedBots` in `next.config.mjs`).
 
 Set `NEXT_PUBLIC_SITE_URL` to the address the site runs at, for these links and pictures. On GitHub Pages all pages share one
 card, and there's no sitemap or robots.txt.

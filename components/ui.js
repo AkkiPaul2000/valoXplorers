@@ -6,6 +6,7 @@ import { Cloud, Info, Radar, Shield, Shuffle, Zap } from "lucide-react";
 import { gradeOf } from "@/lib/decision";
 import { COPY, absolute } from "@/lib/site";
 import { ROLES, ROLE_WEIGHTS } from "@/lib/model";
+import { month } from "@/lib/teams";
 
 export const pct = (p, digits = 0) => `${(p * 100).toFixed(digits)}%`;
 export const signed = (n, digits = 0) => {
@@ -93,14 +94,33 @@ const AGENT_IDS = {
 export const ours = (url) => (COPY ? url : url?.replace("https://media.valorant-api.com/", "/art/")); // see next.config.mjs
 export const agentIcon = (agent) => AGENT_IDS[agent] && ours(`https://media.valorant-api.com/agents/${AGENT_IDS[agent]}/displayicon.png`);
 
-// A player's main agent's face, else their first letter.
-export function Face({ agent, name = "", className, size = 256, eager }) {
-  return agentIcon(agent) ? (
-    <Image className={`${className ?? ""} face`} src={agentIcon(agent)} alt="" width={size} height={size} loading={eager ? "eager" : "lazy"} />
-  ) : (
-    <b className={`${className ?? ""} initial`} aria-hidden="true">
-      {name[0]}
-    </b>
+// GRID's player id → file, from next.config.mjs.
+const PHOTOS = Object.fromEntries(process.env.PLAYER_PHOTOS.split(" ").map((file) => [file.split(".")[0], file]));
+export const hasPhoto = (id) => id in PHOTOS;
+
+// A player's photo, if public/photos has one, else an avatar: nobody's face, a head with a headset in the colours around it.
+// The avatar is also under the photo, for when that doesn't load.
+export function Face({ id, className = "", size = 256, eager }) {
+  return (
+    <span className={`face ${className}`}>
+      <svg viewBox="0 0 100 100" aria-hidden="true">
+        <path className="shirt" d="M4 100C5 80 20 73 37 69h26c17 4 32 11 33 31Z" />
+        <path className="collar" d="M36 69 50 83 64 69" />
+        <path className="skin" d="M40 56h20v13c0 3-6 9-10 9s-10-6-10-9Z" />
+        <path className="shade" d="M40 60c5 5 15 5 20 0v5c-5 5-15 5-20 0Z" />
+        <path className="skin" d="M30 36c0-15 8-23 20-23s20 8 20 23c0 14-9 28-20 28S30 50 30 36Z" />
+        <path className="hair" d="M29 39c-3-18 7-29 21-29s24 11 21 29c-2-7-4-11-8-14-8 3-18 3-26 0-4 3-6 7-8 14Z" />
+        <path className="band" d="M26 38C24 17 35 6 50 6s26 11 24 32" />
+        <rect className="cup" x="20.5" y="33" width="11" height="19" rx="5.5" />
+        <rect className="cup" x="68.5" y="33" width="11" height="19" rx="5.5" />
+        <path className="boom" d="M26 51c1 7 6 10 13 10.5" />
+        <rect className="cup" x="38" y="58.5" width="9" height="6" rx="3" />
+        <path className="light" d="M26 38.5v8M74 38.5v8" />
+      </svg>
+      {hasPhoto(id) && (
+        <Image src={`${COPY ?? ""}/photos/${PHOTOS[id]}`} alt="" width={size} height={size} unoptimized={!!COPY} loading={eager ? "eager" : "lazy"} />
+      )}
+    </span>
   );
 }
 
@@ -332,16 +352,15 @@ export function Empty({ children }) {
   return <p className="muted small">{children}</p>;
 }
 
-// FUT-style card: role score up top; in front the player's main agent's face, behind it the agent's full art in that agent's
+// FUT-style card: role score up top; in front the player, a photo or an avatar, behind them their main agent's art in that agent's
 // colours. Without enough rounds there's no score to show.
-// p: { id, name, team, teamName, teamLogo, role, rolePct, rating, kd, kas, adr, kpr, fkpr, agents, art }
+// p: { id, name, team, teamName, teamLogo, role, rolePct, rating, kd, kas, adr, kpr, fkpr, agents, art, then: set when the numbers aren't today's }
 // eager: for an above-the-fold card (a profile hero), so its art isn't lazy-loaded.
 export function PlayerCard({ p, eager }) {
   const score = p.rolePct ?? null;
   const tier = tierOf(score ?? 0);
   const { color, Icon } = ROLE_META[p.role] ?? ROLE_META.Unknown;
   const [c1, c2] = p.art?.colors ?? [];
-  const main = p.agents?.[0]?.agent;
   const stats = [
     ["RTG", p.rating?.toFixed(2)],
     ["K:D", p.kd?.toFixed(2)],
@@ -356,8 +375,8 @@ export function PlayerCard({ p, eager }) {
       prefetch={false}
       className="pcard"
       style={{ "--c1": c1, "--c2": c2, "--role": color, "--tier": tier.color, "--n": p.name.length }}
+      title={p.then && `Numbers from the 90 days up to ${longDate(p.then)}, their last match`}
     >
-      <Icon className="pcard-emblem" />
       {p.art?.portrait && (
         <Image
           className="pcard-agent"
@@ -379,13 +398,16 @@ export function PlayerCard({ p, eager }) {
         <Logo src={p.teamLogo} size={34} />
       </div>
       <ViewTransition name={`player-${p.id}`} share="morph" default="none">
-        <Face className="pcard-face" agent={main} name={p.name} eager={eager} />
+        <Face className="pcard-face" id={p.id} eager={eager} />
       </ViewTransition>
       <div className="pcard-info">
         {score != null && <TierBadge score={score} />}
         <div className="pcard-name">
           {p.name}
-          <small>{p.teamName ?? p.team}</small>
+          <small>
+            <span>{p.teamName ?? p.team}</span>
+            {p.then && <time>· {month(p.then)}</time>}
+          </small>
         </div>
         <div className="pcard-stats">
           {stats.map(([label, value]) => (
@@ -431,8 +453,10 @@ export const STATUS = {
   completed: { label: "Completed", color: "var(--dim)" },
 };
 
+// With who won it, or who's likely to play in it while GRID has no teams for it yet.
 export function EventCard({ e, big }) {
   const { label, color } = STATUS[e.status] ?? { label: e.status };
+  const likely = e.field?.teams ?? [];
   return (
     <Link href={`/event/${e.id}`} prefetch={false} className={`card ecard glow${big ? " big" : ""}`} data-s={e.status} style={{ "--c": color }}>
       <Orb src={e.logo} size={big ? undefined : 58} name={e.name} />
@@ -442,12 +466,23 @@ export function EventCard({ e, big }) {
             {e.status === "ongoing" && <span className="live-dot" />}
             {label}
           </span>
+          {e.won?.length > 0 && (
+            <span className="ecard-won small ellipsis">
+              {e.won.map((t) => t.logo && <Logo key={t.id} src={t.logo} size={20} />)} <b>{e.won.map((t) => t.name).join(", ")}</b> won
+            </span>
+          )}
         </span>
         <h3>{e.name}</h3>
         <span className="row small muted">
           {e.prizeValue > 0 && <b>{e.prize}</b>}
           <span>{e.dates}</span>
         </span>
+        {likely.length > 0 && (
+          <span className="crests tiny muted" role="img" aria-label={`Likely teams: ${likely.map((t) => t.name).join(", ")}`}>
+            Likely
+            {likely.map((t) => (t.logo ? <Logo key={t.name} src={t.logo} size={22} /> : <b key={t.name}>{t.name}</b>))}
+          </span>
+        )}
       </div>
     </Link>
   );

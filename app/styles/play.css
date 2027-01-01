@@ -1,4 +1,4 @@
-/* Pick'em. */
+/* What visitors do themselves: Pick'em, their calls on tournaments and their own top ten. */
 /* ---------- Pick'em ---------- */
 /* You against the model: the score on both sides, the race between them. */
 .tally {
@@ -230,9 +230,10 @@
   gap: 12px;
 }
 
-/* A big key per team with a wall in the team's colour. Pressing it is the call, so it stays down. */
+/* A big key per team with a wall in the team's colour, a button or a label with a radio in it. Pressing it is the call, so it stays down. */
 .key {
   --c: var(--t1);
+  --deep: 8px;
   --wall: light-dark(oklch(from var(--c) 0.7 c h), oklch(from var(--c) 0.48 c h));
   position: relative;
   display: grid;
@@ -241,12 +242,12 @@
   gap: 10px;
   min-width: 0;
   min-height: 144px;
-  margin-bottom: 8px;
+  margin-bottom: var(--deep);
   padding: 16px 10px;
   border: 1.5px solid var(--wall);
   border-radius: 20px;
   background: var(--solid);
-  box-shadow: 0 8px 0 var(--wall);
+  box-shadow: 0 var(--deep) 0 var(--wall);
   cursor: pointer;
   transition:
     translate 0.22s var(--spring),
@@ -254,7 +255,7 @@
     background-color 0.2s;
 }
 
-.key + .key {
+.keys > .key + .key {
   --c: var(--t2);
 }
 
@@ -265,26 +266,22 @@
   text-wrap: balance;
 }
 
-.key:hover:enabled {
+.key:hover:not(:disabled) {
   translate: 0 -3px;
-  box-shadow: 0 11px 0 var(--wall);
+  box-shadow: 0 calc(var(--deep) + 3px) 0 var(--wall);
   background: color-mix(in oklab, var(--c) 10%, var(--solid));
 }
 
-.key:active:enabled {
-  translate: 0 8px;
+.key:active:not(:disabled) {
+  translate: 0 var(--deep);
   box-shadow: 0 0 0 var(--wall);
 }
 
-.key[aria-pressed="true"] {
-  color: var(--on);
-  background: var(--c);
-}
-
-.key[aria-pressed="true"],
-.key[aria-pressed="true"]:hover:enabled {
-  translate: 0 6px;
+.key:is([aria-pressed="true"], :has(:checked)),
+.key:is([aria-pressed="true"], :has(:checked)):hover:not(:disabled) {
+  translate: 0 calc(var(--deep) - 2px);
   box-shadow: 0 2px 0 var(--wall);
+  color: var(--on);
   background: var(--c);
 }
 
@@ -471,5 +468,730 @@
   /* Centred while the matches fit on one line, from the left once they wrap. */
   .race > div {
     justify-self: center;
+  }
+}
+
+/* ---------- Who wins a tournament (components/CupCalls.js) ---------- */
+.cups {
+  display: grid;
+  align-items: start;
+  gap: 16px;
+}
+
+@media (min-width: 721px) {
+  .cups {
+    grid-template-columns: repeat(auto-fit, minmax(480px, 1fr));
+  }
+}
+
+.cup-card {
+  display: grid;
+  gap: 18px;
+  isolation: isolate;
+}
+
+/* The cut corner lights up once you've made your call. */
+.cup-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  corner-shape: inherit;
+  color: var(--accent);
+  background: var(--dots) top right / 10px 10px;
+  mask: radial-gradient(circle at top right, #000, transparent min(280px, 78%));
+  opacity: 0;
+  transition: opacity 0.5s;
+}
+
+.cup-card[data-called]::before {
+  opacity: 0.42;
+}
+
+.cup-card > header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+}
+
+.cup-card > header > .grow {
+  flex-basis: 180px;
+}
+
+.cup-card h3 {
+  margin-bottom: 3px;
+  font-size: 1.4rem;
+  font-weight: 800;
+}
+
+.cup-card h3 > a:hover {
+  color: var(--accent-ink);
+}
+
+.cup-keys {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(max(112px, 14%), 1fr));
+  grid-auto-rows: 1fr;
+  gap: 10px;
+  min-width: 0;
+  border: 0;
+}
+
+.cup-keys .key {
+  --c: var(--line-2);
+  --deep: 5px;
+  grid-template-rows: auto 1fr auto;
+  align-content: normal;
+  align-items: center;
+  gap: 5px;
+  min-height: 0;
+  padding: 12px 7px 9px;
+  border-radius: 16px;
+  text-align: center;
+}
+
+.cup-keys .key:is(:hover, :has(:checked)) {
+  --c: var(--accent);
+}
+
+.cup-keys .key:has(:focus-visible) {
+  outline: 3px solid var(--accent-ink);
+  outline-offset: 3px;
+}
+
+.cup-keys input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: inherit;
+}
+
+.cup-keys b {
+  font-family: inherit;
+  font-size: 13.5px;
+  overflow-wrap: anywhere;
+}
+
+.cup-keys small {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.cup-keys :checked ~ small {
+  color: inherit;
+}
+
+.cup-keys .key-check {
+  top: 8px;
+  right: 8px;
+}
+
+/* Your call, below the keys: whatever it says, they stay where they are. */
+.cup-call {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) fit-content(48%);
+  align-items: center;
+  gap: 4px 14px;
+  padding: 12px 18px 12px 12px;
+  border-radius: 18px;
+  background: var(--surface-2);
+}
+
+.cup-slot {
+  display: grid;
+  place-items: center;
+  width: 60px;
+  height: 60px;
+  border-radius: 28%;
+}
+
+.cup-slot:has(> svg) {
+  border: 2px dashed var(--line-2);
+  color: var(--dim);
+}
+
+.cup-call > p {
+  display: grid;
+}
+
+.cup-call > p + p {
+  justify-items: end;
+  gap: 8px;
+  text-align: right;
+}
+
+.cup-call p > small {
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--accent-ink);
+}
+
+.cup-call p > b {
+  font-size: 1.3rem;
+  font-weight: 800;
+}
+
+/* A dot per team, the best rated first: how far down is yours? */
+.cup-dots {
+  display: flex;
+  gap: 4px;
+}
+
+.cup-dots i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--line-2);
+}
+
+.cup-dots [data-on] {
+  scale: 1.5;
+  background: var(--accent);
+}
+
+[data-fresh] :is(.cup-slot, .cup-dots [data-on]) {
+  animation: pop 0.5s var(--spring) backwards;
+}
+
+@media (max-width: 720px) {
+  .cup-card {
+    gap: 14px;
+    padding: 16px 14px 14px;
+  }
+
+  .cup-card h3 {
+    font-size: 1.2rem;
+  }
+
+  .cup-keys {
+    grid-template-columns: repeat(auto-fit, minmax(78px, 1fr));
+    gap: 8px;
+  }
+
+  .cup-keys .key {
+    padding: 9px 5px 6px;
+    border-radius: 14px;
+  }
+
+  .cup-keys .logo-orb {
+    --s: 38px !important;
+  }
+
+  .cup-keys b {
+    font-size: 12.5px;
+  }
+
+  .cup-call {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .cup-slot {
+    grid-row: span 2;
+    align-self: start;
+  }
+
+  .cup-call p > b {
+    font-size: 1.12rem;
+  }
+
+  .cup-call > p + p {
+    justify-items: start;
+    text-align: left;
+  }
+}
+
+.cup-past {
+  display: flex;
+  align-items: center;
+  gap: 16px 34px;
+}
+
+.cup-past .list-row > .grow {
+  display: grid;
+}
+
+.cup-past svg {
+  flex-shrink: 0;
+}
+
+@media (max-width: 720px) {
+  .cup-past {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .cup-past > .tally-side {
+    display: flex;
+    align-items: baseline;
+  }
+}
+
+/* ---------- Your own top ten (components/MyRanking.js) ---------- */
+/* Ten places that are always there and all as high, so nothing moves when the saved list comes in, and a place can be told from
+   how far down the pointer is. */
+.mine {
+  --place: 62px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+}
+
+.mine-top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  align-items: center;
+  gap: 16px 34px;
+}
+
+.mine-verdict {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  min-height: 76px;
+}
+
+.mine-verdict > .hl {
+  flex-shrink: 0;
+  min-width: 2.35em;
+  font-family: var(--display);
+  font-variant-numeric: normal;
+  font-size: clamp(2.6rem, 5.4vw, 4.1rem);
+  font-weight: 850;
+  font-stretch: 122%;
+  letter-spacing: -0.05em;
+  line-height: 0.9;
+}
+
+.mine-verdict > p {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+}
+
+.mine-verdict p > b {
+  font-family: var(--display);
+  font-size: 1.16rem;
+  font-weight: 750;
+  line-height: 1.2;
+}
+
+/* The search, and what it finds, over the list. */
+.mine-find {
+  position: relative;
+}
+
+.mine-find .input {
+  width: 100%;
+}
+
+.mine-hits {
+  position: absolute;
+  z-index: 6;
+  top: calc(100% + 8px);
+  right: 0;
+  width: 100%;
+  padding: 6px;
+  border: 1px solid var(--line-2);
+  border-radius: 18px;
+  background: var(--solid);
+  box-shadow: var(--shadow-up);
+  list-style: none;
+}
+
+.mine-find:not(:focus-within) .mine-hits {
+  display: none;
+}
+
+.mine-hits > .muted {
+  padding: 9px 10px;
+}
+
+.mine-hits button {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+.mine-hits button > .grow {
+  display: grid;
+  line-height: 1.35;
+}
+
+.mine-hits small {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.mine-hits button:is(:hover, :focus-visible):enabled,
+.mine-find:not(:has(button:focus-visible)) .mine-hits li:first-child > :enabled {
+  background: color-mix(in srgb, var(--accent) 15%, transparent);
+}
+
+.mine-hits button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.mine-text {
+  display: flex;
+  align-items: end;
+  gap: 14px;
+}
+
+.mine-text label {
+  display: grid;
+  flex: 1;
+  gap: 8px;
+}
+
+.mine-text textarea {
+  height: auto;
+  padding: 12px 16px;
+  font: inherit;
+  color: inherit;
+  resize: vertical;
+}
+
+/* Your order, the lines, and the order of the rating. */
+.mine-board {
+  display: grid;
+  grid: auto calc(10 * var(--place)) / minmax(0, 1fr);
+}
+
+.mine-label {
+  padding-bottom: 6px;
+  font-family: var(--display);
+  font-size: 13.5px;
+  color: var(--accent-ink);
+}
+
+.mine-board ol {
+  grid-row: 2;
+  list-style: none;
+}
+
+.mine-board li {
+  height: var(--place);
+  padding: 3px 0;
+}
+
+.mine-board > ol > li > div {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 100%;
+  padding: 0 8px 0 10px;
+  border-radius: 14px;
+  background: var(--surface-2);
+  cursor: grab;
+  transition: background-color 0.3s;
+}
+
+.mine-board > ol > .mine-free > div {
+  padding-left: 38px;
+  border: 1.5px dashed var(--line-2);
+  background: none;
+  cursor: default;
+}
+
+.mine-free button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 0;
+  background: none;
+  font-weight: 700;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.mine-free button:hover {
+  color: var(--accent-ink);
+}
+
+.mine-board [data-last] > div {
+  background: color-mix(in srgb, var(--accent) 17%, var(--surface-2));
+}
+
+.mine-board [data-drag] > div {
+  opacity: 0.45;
+}
+
+/* Or the picture itself would be dragged. */
+.mine-board .logo {
+  pointer-events: none;
+}
+
+.mine-grip {
+  flex-shrink: 0;
+  color: var(--dim);
+}
+
+.mine-who {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  line-height: 1.3;
+}
+
+.mine-who > a {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.mine-who > a:hover {
+  color: var(--accent-ink);
+}
+
+.mine-who > small {
+  overflow: hidden;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+}
+
+[data-way="1"] {
+  --way: var(--accent);
+}
+
+[data-way="-1"] {
+  --way: var(--orange);
+}
+
+.mine-off {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  color: light-dark(oklch(from var(--way, var(--muted)) 0.5 c h), oklch(from var(--way, var(--muted)) 0.82 c h));
+}
+
+.mine-tools {
+  display: flex;
+  flex-shrink: 0;
+}
+
+.mine-tools button {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 40px;
+  border: 0;
+  border-radius: 11px;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+  touch-action: manipulation; /* two quick presses are two steps, not a zoom */
+  transition:
+    color 0.2s,
+    background-color 0.2s,
+    scale 0.3s var(--spring);
+}
+
+.mine-tools button:hover {
+  color: var(--text);
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+}
+
+.mine-tools button:active {
+  scale: 0.86;
+}
+
+.mine-tools [aria-disabled="true"] {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.mine-rating {
+  display: none;
+}
+
+@media (min-width: 1000px) {
+  .mine-board {
+    grid-template-columns: minmax(0, 1fr) 460px;
+  }
+
+  .mine-rating {
+    display: grid;
+    grid: subgrid / 160px minmax(0, 1fr);
+    grid-area: 1 / 2 / 3;
+  }
+
+  /* The line says it. */
+  .mine-ours {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+
+  .mine-rating svg {
+    grid-area: 2 / 1;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+
+  .mine-rating .mine-label {
+    grid-area: 1 / 2;
+    padding-left: 14px;
+  }
+
+  .mine-rating ol {
+    grid-area: 2 / 2;
+  }
+
+  .mine-rating path {
+    fill: none;
+    stroke: var(--way, var(--line-2));
+    stroke-width: 2.5px;
+    vector-effect: non-scaling-stroke;
+    transition: d 0.28s var(--ease);
+  }
+
+  .mine-rating li {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding-left: 14px;
+    color: var(--muted);
+  }
+
+  /* Where the lines end. */
+  .mine-rating li::before,
+  .mine-board > ol > li:not(.mine-free) > div::after {
+    content: "";
+    position: absolute;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--way, var(--dim));
+  }
+
+  .mine-rating li::before {
+    left: -4px;
+  }
+
+  .mine-board > ol > li > div::after {
+    right: -4px;
+  }
+}
+
+@media (max-width: 720px) {
+  .mine {
+    --place: 74px;
+    gap: 14px;
+    padding: 16px 12px 12px;
+  }
+
+  .mine-top {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 0 4px;
+  }
+
+  /* The number beside the title, the words under both. */
+  .mine-verdict {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-content: start;
+    gap: 6px 12px;
+    min-height: 108px;
+  }
+
+  .mine-verdict > p {
+    display: contents;
+  }
+
+  .mine-verdict > .hl {
+    font-size: 2.1rem;
+  }
+
+  .mine-verdict p > b {
+    font-size: 1rem;
+  }
+
+  .mine-verdict p > :not(b) {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+
+  .mine-find .input {
+    font-size: 16px; /* with less, an iPhone zooms in on it */
+  }
+
+  .mine-label,
+  .mine-grip {
+    display: none;
+  }
+
+  /* The name gets what the buttons leave; the rest of the row is under both. */
+  .mine-board > ol > li:not(.mine-free) > div {
+    display: grid;
+    grid: 40px auto / 30px 30px minmax(0, 1fr) auto;
+    gap: 0 8px;
+    align-content: center;
+    padding: 0 4px 0 8px;
+  }
+
+  .mine-board > ol > .mine-free > div {
+    padding-left: 10px;
+  }
+
+  .mine-board .place {
+    justify-self: center;
+  }
+
+  .mine-board .logo {
+    width: 30px;
+    height: 30px;
+  }
+
+  .mine-who {
+    display: contents;
+  }
+
+  .mine-who > a {
+    align-self: center;
+    font-size: 14.5px;
+    line-height: 1.2;
+  }
+
+  .mine-who > small {
+    grid-area: 2 / 3 / auto / -1;
+  }
+
+  .mine-off {
+    grid-area: 2 / 1;
+    justify-self: center;
+    gap: 2px;
+    line-height: 1.3;
+  }
+
+  .mine-off > span {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+
+  .mine-tools {
+    grid-area: 1 / 4;
+  }
+
+  .mine-text {
+    display: grid;
   }
 }

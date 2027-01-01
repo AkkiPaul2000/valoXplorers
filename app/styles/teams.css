@@ -1,0 +1,431 @@
+/* The team finder and a team's squad. */
+/* ---------- The finder: the search is what the page is for, so it's the widest thing on it ---------- */
+.tfind-bar {
+  display: flex;
+  gap: 12px;
+}
+
+.tfind-bar .search {
+  flex: 1;
+}
+
+.tfind-bar .search svg {
+  left: 19px;
+}
+
+.tfind-bar :is(.input, .select) {
+  height: 56px;
+  border-radius: 18px;
+}
+
+.tfind-bar .input {
+  width: 100%;
+  padding-left: 52px;
+  font-size: 17px;
+}
+
+.tfind > .seg {
+  justify-self: start;
+}
+
+.tfind .day-label {
+  margin-top: 6px;
+}
+
+.tfind-none {
+  justify-items: start;
+}
+
+/* Dots that aren't lit. */
+.tcard,
+.squad {
+  --off: light-dark(#c3cce4, #343a66);
+}
+
+/* ---------- One team ---------- */
+.tcards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+  gap: 16px;
+}
+
+.tcard {
+  display: grid;
+  align-content: start;
+  gap: 16px;
+  padding: 18px;
+}
+
+/* The best three of a region keep the corner of the halftone at rest, in their medal's colour. */
+.tcard:is([data-place="1"], [data-place="2"], [data-place="3"])::before {
+  color: var(--medal);
+  mask-image: radial-gradient(circle at top right, #000, transparent 150px);
+  opacity: 0.6;
+}
+
+.tcard h3 {
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+.tcard-via {
+  color: var(--accent-ink);
+}
+
+/* Under the numbers a dot for every match of the last 12 months, lit when it was won: a win rate from a handful looks it. */
+.tcard dl {
+  display: grid;
+  grid-template-columns: 1.1fr 1fr 1.4fr;
+  gap: 10px;
+  container-type: inline-size;
+}
+
+.tcard dl::after {
+  --pitch: min(8px, 100cqw / var(--n));
+  content: "";
+  grid-column: 1 / -1;
+  width: calc(var(--n) * var(--pitch));
+  height: 8px;
+  background: linear-gradient(90deg, var(--win) calc(var(--won) * var(--pitch)), var(--off) 0);
+  mask: radial-gradient(circle closest-side, #000 82%, transparent 92%) 0 0 / var(--pitch) 100%;
+}
+
+.tcard dt {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.tcard dd {
+  font-family: var(--display);
+  font-variant-numeric: normal;
+  font-size: 1.4rem;
+  font-weight: 800;
+  font-stretch: 112%;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+.tcard dd small {
+  font-family: var(--font-body);
+  font-size: 13.5px;
+  font-weight: 600;
+  letter-spacing: 0;
+  white-space: nowrap;
+  color: var(--muted);
+}
+
+/* The last five as a strip of scores, the latest on the left. */
+.tcard ol {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 5px;
+  margin-top: 6px;
+  list-style: none;
+}
+
+.tcard li a {
+  display: grid;
+  justify-items: center;
+  padding: 7px 4px 6px;
+  border-radius: 12px;
+  background: color-mix(in oklab, var(--c) 15%, var(--solid));
+  transition:
+    translate 0.3s var(--spring),
+    background-color 0.2s;
+}
+
+.tcard [data-s="win"] {
+  --c: var(--win);
+}
+
+.tcard [data-s="loss"] {
+  --c: var(--loss);
+}
+
+.tcard li a:hover {
+  translate: 0 -3px;
+  background: color-mix(in oklab, var(--c) 28%, var(--solid));
+}
+
+.tcard li b {
+  font-family: var(--display);
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1.3;
+}
+
+.tcard li small {
+  max-width: 100%;
+  font-size: 12px;
+  line-height: 1.3;
+  color: var(--muted);
+}
+
+.tcard .wrapflex {
+  gap: 6px;
+}
+
+.tcard [data-via] {
+  color: var(--on);
+  background: var(--accent);
+}
+
+/* The name's link covers the card, and so does its focus ring. */
+.tcard .stretch:focus-visible {
+  outline: none;
+}
+
+.tcard:has(.stretch:focus-visible) {
+  outline: 3px solid var(--accent-ink);
+  outline-offset: 3px;
+}
+
+@media (max-width: 720px) {
+  .tfind-bar {
+    flex-wrap: wrap;
+  }
+
+  .tfind-bar .search {
+    flex-basis: 100%;
+  }
+
+  .tfind-bar .select {
+    flex: 1;
+    height: 48px;
+  }
+
+  /* One line you can swipe, as on the schedule. */
+  .tfind > .seg {
+    justify-self: stretch;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .tfind .seg button {
+    flex: none;
+  }
+
+  .tfind .day-label {
+    flex-wrap: wrap;
+    gap: 4px 10px;
+    line-height: 1.4;
+  }
+}
+
+/* ---------- A team's page: the five of its last map, and under a card where that player went ---------- */
+.tfive > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  justify-items: center;
+  gap: 10px;
+}
+
+.tfive .pcard {
+  width: 100%;
+}
+
+/* A long name takes another line. */
+.tfive .chip {
+  display: block;
+  border-radius: 14px;
+  white-space: normal;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.tfive .chip .logo {
+  display: inline-block;
+  margin: 0 1px;
+  vertical-align: -4px;
+}
+
+/* Everyone who has played for it. */
+.squad .face {
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  background: var(--surface-2);
+}
+
+.squad td:first-child b {
+  display: block;
+  font-size: 15px;
+}
+
+.squad .ink {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.squad .ink svg {
+  flex-shrink: 0;
+}
+
+/* The months: lit from the first match to the last. */
+.squad td:nth-child(2)::before {
+  --pitch: clamp(5px, 0.55vw, 7px);
+  content: "";
+  display: block;
+  width: calc(var(--n) * var(--pitch));
+  height: 7px;
+  margin-bottom: 5px;
+  background: linear-gradient(
+    90deg,
+    var(--off) calc(var(--from) * var(--pitch)),
+    var(--accent) 0 calc(var(--to) * var(--pitch)),
+    var(--off) 0
+  );
+  mask: radial-gradient(circle closest-side, #000 82%, transparent 92%) 0 0 / var(--pitch) 100%;
+}
+
+.squad td:nth-child(6) > span {
+  display: flex;
+  gap: 4px;
+}
+
+.squad + .rest {
+  margin-top: 14px;
+}
+
+/* The folded part has the head as well, to set the widths and for screen readers, but not to look at. */
+.rest > .squad th {
+  padding-block: 0;
+  border: 0;
+  line-height: 0;
+  clip-path: inset(50%);
+}
+
+@media (min-width: 961px) {
+  .tfive {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+
+/* Fixed widths, so that the part that's folded away lines up with the rest. */
+@media (min-width: 861px) {
+  .squad {
+    table-layout: fixed;
+  }
+
+  .squad :is(th, td):nth-child(-n + 2) {
+    width: 21%;
+  }
+
+  .squad :is(th, td):nth-child(n + 3):nth-child(-n + 5) {
+    width: 9%;
+  }
+
+  .squad :is(th, td):nth-child(6) {
+    width: 118px;
+  }
+}
+
+/* A team without recent maps has the whole width for its results. */
+.tresults {
+  columns: 2 400px;
+  column-gap: 48px;
+}
+
+.tresults > * {
+  break-inside: avoid;
+  box-shadow: 0 -1px 0 var(--line);
+}
+
+/* Too narrow for a table: a block for each player, with the head's words over the numbers. */
+@media (max-width: 860px) {
+  .squad,
+  .squad tbody {
+    display: block;
+  }
+
+  .squad thead {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+
+  .squad tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 22px;
+    padding: 16px 0;
+  }
+
+  .squad tr + tr {
+    border-top: 1px solid var(--line);
+  }
+
+  .squad tr:hover {
+    background: none;
+  }
+
+  .squad td {
+    padding: 0;
+    border: 0;
+    line-height: 1.4;
+  }
+
+  /* Where they went stands across from the name. */
+  .squad td:first-child {
+    order: -2;
+    flex: 1 1 40%;
+    min-width: 0;
+  }
+
+  .squad td:last-child {
+    order: -1;
+    max-width: 50%;
+  }
+
+  .squad td:nth-child(2) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 12px;
+    flex: 1 0 100%;
+    font-size: 13px;
+  }
+
+  .squad td:nth-child(2)::before {
+    --pitch: min(7px, 1.6vw);
+    margin: 0;
+  }
+
+  .squad [data-label]::before {
+    content: attr(data-label);
+    display: block;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--dim);
+  }
+
+  .squad td:nth-child(6) {
+    margin-left: auto;
+  }
+
+  .squad td:nth-child(6)::before {
+    display: none;
+  }
+}
+
+@media (max-width: 500px) {
+  /* "12 losses" fits on a line. */
+  .thero .stat-tile b {
+    font-size: 1.3rem;
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+
+  /* The fifth stands in the middle instead of beside a hole. */
+  .tfive > :last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+    justify-self: center;
+    width: calc(50% - 6px);
+  }
+}

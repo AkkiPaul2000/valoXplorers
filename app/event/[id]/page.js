@@ -1,14 +1,34 @@
 import { notFound } from "next/navigation";
-import { CalendarDays, Check, Coins, ListOrdered, Star, Swords, Users } from "lucide-react";
-import { getEvent, getUpdated, isLive } from "@/lib/data";
+import { CalendarDays, Check, Coins, ListOrdered, Star, Swords, Trophy, Users } from "lucide-react";
+import { getEvent, getPlayer, getPlayers, getUpdated, isLive } from "@/lib/data";
 import { MatchRow, undecided } from "@/components/live";
-import { Agent, CardHead, Crumbs, Empty, Face, JsonLd, Logo, Orb, Page, STATUS, SectionHead, SubNav, pct, shortDate, signed } from "@/components/ui";
+import {
+  Agent,
+  CardHead,
+  Crumbs,
+  Empty,
+  Face,
+  JsonLd,
+  Logo,
+  Orb,
+  Page,
+  ROLE_META,
+  STATUS,
+  SectionHead,
+  SubNav,
+  pct,
+  shortDate,
+  signed,
+} from "@/components/ui";
 import { AutoRefresh, Link } from "@/components/widgets";
+import { primaryRole } from "@/lib/model";
 import { COPY, absolute, pageMeta } from "@/lib/site";
 
 // One sentence for search results and link previews.
 const summary = (e) =>
-  `${e.name} (${e.dates})${e.prize ? `, ${e.prize} prize pool` : ""}: schedule with win chances, results, standings, best players and rosters.`;
+  `${e.name} (${e.dates})${e.prize ? `, ${e.prize} prize pool` : ""}: ${
+    e.field ? "the likely teams, who plays for them, and the schedule" : "schedule with win chances, results, standings, best players and rosters"
+  }.`;
 
 export async function generateMetadata({ params }) {
   const { id } = await params;
@@ -16,7 +36,7 @@ export async function generateMetadata({ params }) {
   if (!event)
     return pageMeta({ title: "Valorant tournament", description: "Valorant tournament schedule and standings.", path: `/event/${id}`, noindex: true });
   return pageMeta({
-    title: `${event.name}: schedule, results & standings`,
+    title: `${event.name}: ${event.field ? "likely teams, players & schedule" : "schedule, results & standings"}`,
     description: summary(event),
     path: `/event/${id}`,
     image: `/event/${id}/opengraph-image`,
@@ -50,6 +70,7 @@ function Stages({ stages }) {
       {stages.map((s, i) => {
         const played = s.matches.filter(finished).length;
         const days = [...Map.groupBy(s.matches, (m) => shortDate(m.time))];
+        const many = days.length > 14;
         return (
           <li key={s.id} data-state={{ completed: "done", ongoing: "now" }[s.status]}>
             <div className="row">
@@ -76,7 +97,7 @@ function Stages({ stages }) {
                       ))}
                     </span>
                     {/* Many days: the first and the last are named, the rest keep the line. */}
-                    <small>{days.length > 14 && d && d < days.length - 1 ? "\u00a0" : d && days[d - 1][0].startsWith(month) ? date : day}</small>
+                    <small>{many && d && d < days.length - 1 ? "\u00a0" : d && days[many ? 0 : d - 1][0].startsWith(month) ? date : day}</small>
                   </span>
                 );
               })}
@@ -107,7 +128,7 @@ function Standings({ stages }) {
         title="Standings"
         info="Counted from the results: matches first, then the difference in maps, then in rounds. A tournament can have tie-breakers of its own, so its official order may differ."
       />
-      <div className="grid g2">
+      <div className="grid event-tables">
         {groups.map((g) => (
           <div key={`${g.note} ${g.title}`} className="table-wrap">
             <table>
@@ -157,9 +178,15 @@ function Stars({ stars }) {
         info="By rating over this tournament's maps, among those who played at least a third as many rounds as whoever played the most."
       />
       {stars.map((p, i) => (
-        <Link key={p.id} href={`/player/${p.id}`} prefetch={false} className="list-row star">
+        <Link
+          key={p.id}
+          href={`/player/${p.id}`}
+          prefetch={false}
+          className="list-row star"
+          style={{ "--c": (ROLE_META[primaryRole(p.agents)] ?? ROLE_META.Unknown).color }}
+        >
           <b className="display dim">{i + 1}</b>
-          <Face agent={p.agents[0]?.agent} name={p.name} size={44} />
+          <Face id={p.id} size={48} />
           <span className="grow">
             <b className="ellipsis">{p.name}</b>
             <small className="muted ellipsis">{p.teamName}</small>
@@ -190,43 +217,144 @@ function Stars({ stars }) {
 
 const SHOWN = 16; // results and teams before the rest folds away
 
-// Everyone taking part, the highest-rated first, with the five who played last.
-function Teams({ teams }) {
-  const cards = teams
-    .toSorted((a, b) => (b.rating ?? 0) - (a.rating ?? 0))
-    .map((t) => (
-      <div key={t.id} className="card roster glow">
-        <div className="row">
-          <Orb src={t.logo} size={52} name={t.name} />
-          <div className="grow">
-            <h3>
+// The players with their roles: from the 90 days up to a tournament's end or, with too few rounds in those, from when they last played.
+// None for someone in their first match, while it's live.
+async function withRoles(teams, end) {
+  const table = await getPlayers(end + 864e5);
+  const role = async ({ id }) => (table.find((p) => p.id === id) ?? (await getPlayer(id))?.card)?.role;
+  const full = async (t) => ({ ...t, players: await Promise.all(t.players.map(async (p) => ({ ...p, role: await role(p) }))) });
+  return Promise.all(teams.map(full));
+}
+
+// A row of players: a photo or an avatar, their name and the sign of their role. A dashed place is for someone still to come.
+const Five = ({ players, open = 0 }) => (
+  <div className="roster-five">
+    {players.map((p) => {
+      const { color, Icon } = ROLE_META[p.role] ?? ROLE_META.Unknown;
+      return (
+        <Link key={p.id} href={`/player/${p.id}`} prefetch={false} className="above" style={{ "--c": color, "--n": p.name.length }}>
+          <Face id={p.id} size={64} />
+          <b>{p.name}</b>
+          <Icon size={20} className="ink" aria-label={p.role} />
+        </Link>
+      );
+    })}
+    {Array.from({ length: open }, (_, i) => (
+      <i key={i} />
+    ))}
+  </div>
+);
+
+// A team with its players: who played its last map or, before the teams are out (t.why), who's left of them.
+function Roster({ t }) {
+  const open = t.why ? 5 - t.players.length : 0;
+  const gone = { 1: "the fifth has", 5: "all five have" }[open] ?? "the others have";
+  return (
+    <div className={`card roster${t.id ? " glow" : ""}${t.why ? " event-tbd" : ""}`}>
+      <div className="row">
+        <Orb src={t.logo} size={52} name={t.name} />
+        <div className="grow">
+          <h3>
+            {t.id ? (
               <Link href={`/team/${t.id}`} prefetch={false} className="stretch">
                 {t.name}
               </Link>
-            </h3>
-            <span className="small muted">
-              {[t.rating && `${t.rating}\u00a0Elo`, t.w + t.l > 0 && `${t.w}–${t.l}\u00a0here`].filter(Boolean).join("\u00a0· ") || "First matches ahead"}
-            </span>
-          </div>
-        </div>
-        <div className="row wrapflex">
-          {t.players.map((p) => (
-            <Link key={p.id} href={`/player/${p.id}`} prefetch={false} className="chip above">
-              {p.name}
+            ) : (
+              t.name
+            )}
+          </h3>
+          {t.via ? (
+            <Link href={`/event/${t.via}`} prefetch={false} className="small inline-link above">
+              {t.why}
             </Link>
-          ))}
-          {!t.players.length && <span className="small muted">No lineup on record yet</span>}
+          ) : (
+            <span className="small muted">{t.why ?? (t.w + t.l > 0 ? `${t.w}–${t.l} here` : "First matches ahead")}</span>
+          )}
+        </div>
+        <div className="right">
+          {t.rating && (
+            <span className="tiny muted">
+              <b className="display">{t.rating}</b> Elo
+            </span>
+          )}
+          <span className="tiny muted">{t.rank ? `#${t.rank} in ${t.region}` : t.region}</span>
         </div>
       </div>
-    ));
+      {(t.players.length > 0 || t.why) && <Five players={t.players} open={open} />}
+      {!t.players.length && !(t.why && t.rating) ? (
+        <p className="tiny muted">No lineup on record</p>
+      ) : (
+        open > 0 && (
+          <p className="tiny muted">
+            {open} more to come: {gone} played elsewhere since
+          </p>
+        )
+      )}
+    </div>
+  );
+}
+
+// Everyone taking part, the highest-rated first. field: until the teams are out, who's likely to (lib/stats.js).
+function Teams({ teams, field }) {
+  const cards = teams.toSorted((a, b) => (b.rating ?? 0) - (a.rating ?? 0)).map((t) => <Roster key={t.id ?? t.name} t={t} />);
   return (
     <section id="teams" className="stack reveal">
-      <SectionHead title={`${teams.length} teams`} sub="The highest-rated first, each with the five who played its last map." />
-      <div className="grid g3">{cards.slice(0, SHOWN)}</div>
+      <SectionHead
+        eyebrow={field && "Our reading, not an announcement"}
+        title={field ? "Likely teams" : `${teams.length} teams`}
+        sub={[
+          field
+            ? "The schedule doesn't name the teams yet. Why we expect each one is under its name. The players are from its last match, without anyone who has played elsewhere since."
+            : "The highest-rated first, each with the five who played its last map.",
+          teams.some((t) => t.rating && !t.rank) && "Only teams with a match in the last 120 days have a rank.",
+        ]
+          .filter(Boolean)
+          .join(" ")}
+      >
+        <span className="event-key">
+          {["Duelist", "Initiator", "Controller", "Sentinel"].map((role) => {
+            const { color, Icon } = ROLE_META[role];
+            return (
+              <span key={role} className="ink" style={{ "--c": color }}>
+                <Icon size={15} /> {role}
+              </span>
+            );
+          })}
+        </span>
+      </SectionHead>
+      <div className="grid rosters">
+        {cards.slice(0, SHOWN)}
+        {field?.open > 0 && (
+          <p className="card roster roster-open event-tbd small">
+            <b className="display">{field.open}</b> {field.open > 1 ? "places are" : "place is"} still open
+          </p>
+        )}
+      </div>
       <Rest n={cards.length - SHOWN}>
-        <div className="grid g3">{cards.slice(SHOWN)}</div>
+        <div className="grid rosters">{cards.slice(SHOWN)}</div>
       </Rest>
     </section>
+  );
+}
+
+// Who won it, with the five who did. A qualifier can have more than one winner.
+function Won({ won, teams }) {
+  const five = won.length === 1 && teams.find((t) => t.id === won[0].id)?.players;
+  return (
+    <div className="ehero-won">
+      <span className="row strong">
+        <Trophy size={18} /> {won.length > 1 ? "Came through" : "Won by"}
+      </span>
+      <div className="row wrapflex">
+        {won.map((t) => (
+          <Link key={t.id} href={`/team/${t.id}`} prefetch={false} className="row">
+            <Orb src={t.logo} size={56} name={t.name} />
+            <b className="display">{t.name}</b>
+          </Link>
+        ))}
+      </div>
+      {five?.length > 0 && <Five players={five} />}
+    </div>
   );
 }
 
@@ -234,7 +362,8 @@ export default async function EventPage({ params }) {
   const { id } = await params;
   const event = await getEvent(id);
   if (!event) notFound();
-  const { stages, teams, stars } = event;
+  const { stages, stars, field, won } = event;
+  const teams = await withRoles(field?.teams ?? event.teams, event.end);
   const matches = stages.flatMap((s) => s.matches).sort((a, b) => a.time - b.time);
   const left = matches.filter((m) => !finished(m) && !undecided(m));
   const open = matches.filter(undecided);
@@ -245,7 +374,7 @@ export default async function EventPage({ params }) {
   const facts = [
     [CalendarDays, "Dates", event.dates],
     [Coins, "Prize pool", event.prize],
-    [Users, "Teams", teams.length],
+    [Users, "Teams", field ? `${teams.length} likely` : teams.length],
     [Swords, "Matches played", `${results.length} of ${matches.length}`],
   ].filter(([, , value]) => value);
 
@@ -288,18 +417,22 @@ export default async function EventPage({ params }) {
             </dl>
           </div>
         </div>
+        {won.length > 0 && <Won won={won} teams={teams} />}
         {matches.length > 0 && <Stages stages={stages} />}
       </section>
 
       <SubNav
         label="Tournament sections"
         items={[
+          ...(field ? [["teams", "Likely teams"]] : []),
           ["matches", left.length || !results.length ? "Matches" : "Results"],
           ...(grouped ? [["standings", "Standings"]] : []),
           ...(stars.length ? [["players", "Players"]] : []),
-          ...(teams.length ? [["teams", "Teams"]] : []),
+          ...(teams.length && !field ? [["teams", "Teams"]] : []),
         ]}
       />
+
+      {field && <Teams teams={teams} field={field} />}
 
       <section id="matches" className="stack reveal">
         <SectionHead
@@ -309,10 +442,10 @@ export default async function EventPage({ params }) {
         {left.slice(0, SHOWN).map(row)}
         <Rest n={left.length - SHOWN}>{left.slice(SHOWN).map(row)}</Rest>
         {open.length > 0 && (
-          <Empty>
+          <p className="card event-tbd small muted">
             {open.length === 1 ? "One" : open.length} {left.length || results.length ? "more " : ""}
             {open.length === 1 ? "match is" : "matches are"} planned from {shortDate(open[0].time)} on, and will show here once a team is known.
-          </Empty>
+          </p>
         )}
         {!matches.length && <Empty>No matches announced yet.</Empty>}
         {left.length > 0 && results.length > 0 && <h3 className="day-label">Results</h3>}
@@ -322,7 +455,7 @@ export default async function EventPage({ params }) {
 
       {grouped && <Standings stages={stages} />}
       {stars.length > 0 && <Stars stars={stars} />}
-      {teams.length > 0 && <Teams teams={teams} />}
+      {teams.length > 0 && !field && <Teams teams={teams} />}
     </Page>
   );
 }

@@ -641,7 +641,7 @@ function DuelPlayer({ p, side }) {
     <Link href={`/player/${p.id}`} prefetch={false} className="duel-player">
       <span className="avatar" style={{ "--c": sideColor(side) }}>
         <ViewTransition name={`player-${p.id}`} share="morph" default="none">
-          <Face agent={p.agents[0]?.agent} name={p.name} size={64} />
+          <Face id={p.id} size={64} />
         </ViewTransition>
       </span>
       <span>

@@ -2,7 +2,7 @@ import Image from "next/image";
 import { notFound } from "next/navigation";
 import { BriefcaseBusiness, ChartScatter, Crosshair, Radar, Swords, Trophy, Users } from "lucide-react";
 import { getGameAssets, getPlayer, getPlayers, toCard } from "@/lib/data";
-import { RADAR, primaryRole, radarProfile } from "@/lib/model";
+import { RADAR, radarProfile } from "@/lib/model";
 import { playstyle } from "@/lib/playstyle";
 import { Peers } from "@/components/DotMap";
 import {
@@ -17,6 +17,8 @@ import {
   ROLE_META,
   STAT_LABELS,
   TierBadge,
+  hasPhoto,
+  longDate,
   ours,
   pct,
   resultOf,
@@ -24,20 +26,20 @@ import {
 } from "@/components/ui";
 import { Link, RadarChart, Tilt } from "@/components/widgets";
 import { absolute, pageMeta } from "@/lib/site";
+import credits from "@/public/photos/credits.json";
 
-const summary = (profile, row) =>
-  `${profile.name}${profile.team ? `, ${profile.team.name}` : ""}: Valorant ${row ? `${row.role.toLowerCase()} rated ${row.rating.toFixed(2)} with ${Math.round(row.adr)} damage a round over the last 90 days` : "stats over the last 90 days"}, agent pool, results and tournaments.`;
+// Which 90 days the numbers are from: up to today, or up to the last match of someone who hasn't played since.
+const days = ({ then }) => (then ? `the 90 days up to ${longDate(then)}` : "the last 90 days");
+const summary = ({ name, team, card }) =>
+  `${name}${team ? `, ${team.name}` : ""}: Valorant ${card.rolePct != null ? `${card.role.toLowerCase()} rated ${card.rating.toFixed(2)} with ${Math.round(card.adr)} damage a round over` : "stats over"} ${days(card)}, agent pool, results and tournaments.`;
 
 export async function generateMetadata({ params }) {
   const { id } = await params;
-  const [profile, players] = await Promise.all([getPlayer(id), getPlayers()]);
+  const profile = await getPlayer(id);
   if (!profile) return pageMeta({ title: "Valorant player", description: "Valorant pro player stats and agents.", path: `/player/${id}`, noindex: true });
   return pageMeta({
     title: `${profile.name} Valorant stats, agents & rating`,
-    description: summary(
-      profile,
-      players.find((p) => p.id === id),
-    ),
+    description: summary(profile),
     path: `/player/${id}`,
     image: `/player/${id}/opengraph-image`,
   });
@@ -48,20 +50,22 @@ const slim = ({ id, name, team, rating, kd, kas, adr, kpr, fkpr }) => ({ id, nam
 export default async function PlayerPage({ params }) {
   const { id } = await params;
   if (!/^\d+$/.test(id)) notFound();
-  const [profile, players, assets] = await Promise.all([getPlayer(id), getPlayers(), getGameAssets()]);
+  const [profile, assets] = await Promise.all([getPlayer(id), getGameAssets()]);
   if (!profile) notFound();
 
-  const row = players.find((p) => p.id === id); // with 100 rounds or more in 90 days
+  const { name, team, card } = profile;
+  const row = card.rolePct != null && card; // with 100 rounds or more in 90 days
+  const players = await getPlayers(card.until); // everyone in those same days
   const agents = profile.agents.map((a) => ({ ...a, pct: Math.round(a.use * 100) }));
-  const role = row?.role ?? primaryRole(agents);
-  const { name, team } = profile;
-  const stats = { ...(row ?? profile.total), id, name, team: team?.name ?? "Free agent", teamName: team?.name, teamLogo: team?.logo, agents, role };
+  const { role } = card;
+  const stats = { ...card, id, name, team: team?.name ?? "Free agent", teamName: team?.name, teamLogo: team?.logo, agents, role };
   const peers = players.filter((p) => p.role === role);
   const ranked = row && peers.length > 5;
   const group = role === "Flex" ? "players" : `${role.toLowerCase()}s`;
   const profileOf = (p) => ({ values: radarProfile(p, peers), raw: RADAR.map(({ key }) => STAT_LABELS[key][1](p[key])) });
   const own = ranked && profileOf(row);
   const style = own && playstyle(RADAR, own.values, group);
+  const credit = hasPhoto(id) && credits[id];
 
   return (
     <Page>
@@ -104,7 +108,9 @@ export default async function PlayerPage({ params }) {
             <div className="row wrapflex">
               <RoleChip role={role} />
               {ranked && <TierBadge score={row.rolePct} />}
-              <span className="chip">{stats.rounds ? `${Math.round(stats.rounds)} rounds · 90 days` : "No rounds in the last 90 days"}</span>
+              <span className="chip" style={{ whiteSpace: "normal" }}>
+                {Math.round(stats.rounds)} rounds in {days(card)}
+              </span>
             </div>
             {profile.team && (
               <Link href={`/team/${profile.team.id}`} prefetch={false} className="row" style={{ width: "fit-content" }}>
@@ -117,6 +123,19 @@ export default async function PlayerPage({ params }) {
                 </span>
               </Link>
             )}
+            {credit && (
+              <p className="tiny muted">
+                Photo:{" "}
+                <a href={credit.from} target="_blank" rel="noopener noreferrer" className="inline-link">
+                  {credit.by}
+                </a>
+                ,{" "}
+                <a href={credit.terms} target="_blank" rel="noopener noreferrer" className="inline-link">
+                  {credit.license}
+                </a>
+                , cropped
+              </p>
+            )}
           </div>
         </div>
       </section>
@@ -126,15 +145,15 @@ export default async function PlayerPage({ params }) {
           <CardHead
             icon={<Users size={18} />}
             title={`Among ${group}`}
-            info="Everyone in this role with 100+ rounds in the last 90 days is a dot. Press a stat to line them all up by it."
+            info={`Everyone in this role with 100+ rounds in ${days(card)} is a dot. Press a stat to line them all up by it.`}
           >
-            {ranked && (
+            {ranked && !card.then && (
               <Link href={`/players#view=map&q=${encodeURIComponent(profile.name)}`} className="chip" style={{ "--c": "var(--accent)" }}>
                 <ChartScatter size={14} /> On the map
               </Link>
             )}
           </CardHead>
-          {stats.rounds && peers.length > 5 ? (
+          {peers.length > 5 ? (
             <>
               <Peers me={slim(stats)} peers={peers.filter((p) => p.id !== id).map(slim)} role={group} color={ROLE_META[role].color} />
               {!row && (
@@ -144,7 +163,7 @@ export default async function PlayerPage({ params }) {
               )}
             </>
           ) : (
-            <Empty>{stats.rounds ? "Not enough players in this role to compare with yet." : "Fills in once this player is back in a match."}</Empty>
+            <Empty>Not enough players in this role to compare with.</Empty>
           )}
         </section>
 
@@ -164,7 +183,7 @@ export default async function PlayerPage({ params }) {
                 .map((p) => ({ id: p.id, name: p.name, team: p.team, ...profileOf(p) }))}
             />
           ) : (
-            <Empty>Appears once this player has 100 rounds in the last 90 days.</Empty>
+            <Empty>Takes 100 rounds in 90 days, and this player had fewer.</Empty>
           )}
         </section>
       </div>
@@ -174,7 +193,7 @@ export default async function PlayerPage({ params }) {
           icon={<Crosshair size={18} />}
           color="var(--orange)"
           title="Agent pool"
-          info="Last 90 days. The larger an agent's tile, the more of the maps it was played on."
+          info={`From ${days(card)}. The larger an agent's tile, the more of the maps it was played on.`}
         />
         {agents.length ? (
           <>
@@ -215,7 +234,7 @@ export default async function PlayerPage({ params }) {
             )}
           </>
         ) : (
-          <Empty>No maps in the last 90 days.</Empty>
+          <Empty>No agents on record.</Empty>
         )}
       </section>
 

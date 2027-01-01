@@ -32,6 +32,14 @@ const FIGURES = {
   },
   // A target, closing in.
   "/pickem": (u, v, t) => inside(1 - hypot(u, v)) * wave(19 * hypot(u, v) + 1.8 * t),
+  // Word getting round, in waves from the corner.
+  "/news": (u, v, t) => (u > -1 && v > -1 ? inside(2 - hypot(u + 1, v + 1)) * wave(9 * hypot(u + 1, v + 1) - 2.1 * t) : 0),
+  // A crest with its stripes running down.
+  "/teams": (u, v, t) => {
+    const half = 0.8 * (v > 0.05 ? 1 : max(0, 1 - ((0.05 - v) / 1.02) ** 2) ** 0.75);
+    const edge = min(0.92 - v, half - abs(u));
+    return edge > 0 ? inside(edge) * max(bump(edge, 0.09), 0.8 * wave(10 * (v + 0.6 * abs(u)) + 1.5 * t)) : 0;
+  },
   // A six-axis radar with a sweep.
   "/players": (u, v, t) => {
     const r = hypot(u, v) * cos(((((atan2(v, u) + 2 * PI) % (PI / 3)) + PI / 3) % (PI / 3)) - PI / 6) * 1.12;

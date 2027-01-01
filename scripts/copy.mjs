@@ -12,8 +12,8 @@ import sharp from "sharp"; // comes with Next
 const site = process.argv[2].replace(/\/$/, "");
 const base = new URL(site).pathname;
 const host = "http://127.0.0.1:3999";
-const lists = ["/", "/matches", "/results", "/events", "/pickem", "/players", "/rankings", "/model"];
-const ROOM = 500e6; // bytes of pages; GitHub takes a site of up to 1 GB, pictures and scripts included
+const lists = ["/", "/matches", "/results", "/events", "/pickem", "/news", "/teams", "/players", "/rankings", "/model"];
+const ROOM = 800e6; // bytes of pages; GitHub takes a site of up to 1 GB, pictures and scripts included
 const started = Date.now();
 
 function fail(why) {
@@ -64,8 +64,9 @@ for (let paths = lists; paths.length && size < ROOM;) {
       pages.set(path, html);
       size += html.length;
       for (const [, to] of html.matchAll(new RegExp(`href="${base}(/(?:match|team|event|player)/\\d+)["#]`, "g"))) found.add(to);
-      // The cards the player page shows later
-      if (path === "/players") for (const [, id] of html.matchAll(/\\"id\\":\\"(\d+)\\",\\"name\\"/g)) found.add(`/player/${id}`);
+      // Who the player page's cards and its search show later, and the teams the finder does
+      if (path === "/players") for (const [, id] of html.matchAll(/(?:\\"id\\":|\[)\\"(\d+)\\",\\"/g)) found.add(`/player/${id}`);
+      if (path === "/teams") for (const [, id] of html.matchAll(/\\"id\\":\\"(\d+)\\",\\"name\\":\\"[^\\]*\\",\\"tag\\"/g)) found.add(`/team/${id}`);
     }
   };
   await Promise.all([worker(), worker(), worker()]);
@@ -98,6 +99,9 @@ const tidy = (html) =>
     .reduce(inPlace, html)
     .replace(new RegExp(`href="${base}/(match|team|event|player)/(\\d+)(?:#[^"]*)?"`, "g"), link)
     .replace(/(<meta (?:property|name)="(?:og|twitter):image" content=")[^"]*/g, `$1${site}/share.png`);
+// The finder draws its cards later, so it's told what there is (CopyLink in components/widgets.js).
+const told = `<script>PAGES=new Set("${[...pages.keys()].join(" ")}".split(" "))</script></head>`;
+pages.set("/teams", pages.get("/teams").replace("</head>", told));
 for (const [path, html] of pages) await write(`copy${path === "/" ? "/index" : path}.html`, tidy(html));
 await write("copy/404.html", tidy((await get("/not-in-the-copy")).html));
 for (const [path, name = path] of [["/icon.svg"], ["/manifest.webmanifest"], ["/opengraph-image", "/share.png"]])

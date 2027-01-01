@@ -1,6 +1,7 @@
 import { ImageResponse } from "next/og";
-import { getGameAssets, getPlayer, getPlayers } from "@/lib/data";
+import { getGameAssets, getPlayer } from "@/lib/data";
 import { C, Frame, Hundred, display, fit, ogOptions, ogSize, picture } from "@/lib/og";
+import { month } from "@/lib/teams";
 
 export const alt = "Player card";
 export const size = ogSize;
@@ -10,12 +11,12 @@ const ROLES = { Duelist: C.red, Initiator: C.yellow, Controller: C.violet, Senti
 
 export default async function Image({ params }) {
   const { id } = await params;
-  const [profile, players, assets] = await Promise.all([getPlayer(id), getPlayers(), getGameAssets()]);
-  const row = players.find((p) => p.id === id);
+  const [profile, assets] = await Promise.all([getPlayer(id), getGameAssets()]);
+  const row = profile?.card.rolePct != null && profile.card;
   const art = assets.agents[profile?.agents?.[0]?.agent];
   const portrait = await picture(art?.portrait);
   const name = profile?.name ?? "Player";
-  const colour = ROLES[row?.role] ?? C.muted;
+  const colour = ROLES[row.role] ?? C.muted;
   const stats = row
     ? [
         ["Rating", row.rating.toFixed(2)],
@@ -51,7 +52,7 @@ export default async function Image({ params }) {
           {row && (
             <div style={{ display: "flex", alignItems: "center", gap: 18, marginTop: 14, fontSize: 32 }}>
               <div style={{ display: "flex", padding: "7px 20px", borderRadius: 99, color: C.on, background: colour }}>{row.role}</div>
-              {`Role score ${row.rolePct}`}
+              {`Role score ${row.rolePct}${row.then ? ` · ${month(row.then)}` : ""}`}
             </div>
           )}
           {row && (

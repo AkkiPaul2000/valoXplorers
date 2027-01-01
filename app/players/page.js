@@ -1,4 +1,4 @@
-import { getGameAssets, getPlayers, toCard } from "@/lib/data";
+import { getGameAssets, getOthers, getPlayers, toCard } from "@/lib/data";
 import { Outage } from "@/components/live";
 import PlayerExplorer from "@/components/PlayerExplorer";
 import { Page, SectionHead } from "@/components/ui";
@@ -12,7 +12,7 @@ export const metadata = pageMeta({
 });
 
 export default async function Players() {
-  const [players, assets] = await Promise.all([getPlayers(), getGameAssets()]);
+  const [players, others, assets] = await Promise.all([getPlayers(), getOthers(), getGameAssets()]);
   const cards = players.map((p) => toCard(p, assets));
   return (
     <Page>
@@ -26,7 +26,7 @@ export default async function Players() {
         }
         sub="The big number is the role score: a percentile among players of the same role, weighted for what that role is for. Rarity follows it, from Iron to Radiant."
       />
-      {cards.length ? <PlayerExplorer players={cards} /> : <Outage />}
+      {cards.length ? <PlayerExplorer players={cards} others={others} /> : <Outage />}
     </Page>
   );
 }

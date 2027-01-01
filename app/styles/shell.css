@@ -441,6 +441,17 @@ main:focus {
   }
 }
 
+/* Where even the icons are short of room, the name goes and the sign stays (for screen readers, both do). */
+@media (min-width: 721px) and (max-width: 790px) {
+  .navbar .brand span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
 /* ---------- Phones: a labelled tab bar in thumb reach, the rest behind "More" ---------- */
 @media (max-width: 720px) {
   /* The tab bar covers this much: what you tab to stops above it. */

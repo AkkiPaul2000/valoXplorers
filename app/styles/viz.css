@@ -247,6 +247,13 @@
   border-left: 1px solid var(--line);
 }
 
+/* On a phone it would run into the last date. */
+@media (max-width: 720px) {
+  .elo-year {
+    align-items: start;
+  }
+}
+
 /* The date being read stands in the same row, so the others make way. */
 .elo-plot:has(.on) :is(.elo-year, .elo-date:not(.on)) {
   color: transparent;
@@ -715,7 +722,7 @@
 
 .onward {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(max(150px, 22%), 1fr)); /* four at most: there are eight */
   gap: 12px;
 }
 

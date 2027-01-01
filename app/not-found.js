@@ -1,4 +1,4 @@
-import { BrainCircuit, Medal, Swords, Target, Trophy, Users } from "lucide-react";
+import { BrainCircuit, Medal, Newspaper, ShieldHalf, Swords, Target, Trophy, Users } from "lucide-react";
 import { Link, NotInCopy, Poster } from "@/components/widgets";
 import { COPY } from "@/lib/site";
 
@@ -8,6 +8,8 @@ export const metadata = { title: "Page not found" };
 const POOL = [
   ["matches", "Matches", Swords],
   ["events", "Tournaments", Trophy],
+  ["news", "News", Newspaper],
+  ["teams", "Teams", ShieldHalf],
   ["players", "Players", Users],
   ["rankings", "Rankings", Medal],
   ["pickem", "Pick'em", Target],

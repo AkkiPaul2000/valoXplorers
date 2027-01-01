@@ -4,7 +4,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "./widgets";
 import { ArrowRight, Check, Flame, Share2, X } from "lucide-react";
-import { RACE, grade, isUpset, keep, shareText } from "@/lib/pickem";
+import { RACE, grade, isUpset, keep, readPicks, readResults, shareText } from "@/lib/pickem";
 import { load, save } from "@/lib/saved";
 import { COPY, LIVE_NOW } from "@/lib/site";
 import Field, { lightsAt } from "./Field";
@@ -251,12 +251,14 @@ function Scoreboard({ g, open, waiting, picks, news }) {
                   {RACE ? g.hits : g.upsets} <small>of {RACE ? g.upsets : n}</small>
                 </dd>
               </div>
-              <div>
-                <dt>Open matches called</dt>
-                <dd>
-                  {called} <small>of {open.length}</small>
-                </dd>
-              </div>
+              {open.length > 0 && (
+                <div>
+                  <dt>Open matches called</dt>
+                  <dd>
+                    {called} <small>of {open.length}</small>
+                  </dd>
+                </div>
+              )}
             </dl>
           )}
           <button type="button" className="btn primary" onClick={share}>
@@ -278,8 +280,8 @@ export default function Pickem({ matches: listed, results, soon, from }) {
   const [past, setPast] = useState([]); // results of the matches you called, newest first
   const [news, setNews] = useState([]); // ids of the ones that came in since your last visit
   useEffect(() => {
-    const saved = load(KEY, {});
-    const known = load(RESULTS, null);
+    const saved = readPicks(load(KEY, {}));
+    const known = readResults(load(RESULTS, null));
     const all = keep(saved, results, known ?? []);
     setPicks(saved);
     setPast(all);
@@ -289,7 +291,8 @@ export default function Pickem({ matches: listed, results, soon, from }) {
   const choose = (e, m, side) => {
     if (picks[m.id]?.side !== side) burst(e, `var(--t${side})`, "var(--pink)");
     setFresh({ ...fresh, [m.id]: !picks[m.id] });
-    const next = { ...picks, [m.id]: { side, p: m.p, teams: m.teams.map((t) => t.tag), event: m.event } };
+    // What's saved by now counts as well: another tab may have added to it.
+    const next = { ...picks, ...readPicks(load(KEY, {})), [m.id]: { side, p: m.p, teams: m.teams.map((t) => t.tag), event: m.event } };
     setPicks(next);
     save(KEY, next);
   };
@@ -300,8 +303,8 @@ export default function Pickem({ matches: listed, results, soon, from }) {
   const called = open.filter((m) => picks[m.id]).length;
   return (
     <>
-      <Scoreboard g={g} open={open} waiting={shown} picks={picks} news={news} />
-      <section className="stack">
+      {shown.length + g.calls.length > 0 && <Scoreboard g={g} open={open} waiting={shown} picks={picks} news={news} />}
+      <section className="stack" id="matches">
         <SectionHead
           title="Open matches"
           sub={open.length > 0 && "The model goes by team ratings, lineups and past meetings. The match preview shows how it gets to its number."}

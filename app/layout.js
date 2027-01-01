@@ -2,7 +2,7 @@ import "./globals.css";
 import { Link } from "@/components/widgets";
 import { Suspense } from "react";
 import { Anybody, Plus_Jakarta_Sans } from "next/font/google";
-import { BrainCircuit, House, Medal, Swords, Target, Trophy, Users } from "lucide-react";
+import { BrainCircuit, House, Medal, Newspaper, ShieldHalf, Swords, Target, Trophy, Users } from "lucide-react";
 import { DotField } from "@/components/backdrop";
 import { Ticker } from "@/components/live";
 import { NavLinks, ThemeSwitch } from "@/components/widgets";
@@ -44,6 +44,8 @@ const NAV = [
   ["/matches", "Matches", Swords, true],
   ["/events", "Tournaments", Trophy],
   ["/pickem", "Pick'em", Target, true],
+  ["/news", "News", Newspaper],
+  ["/teams", "Teams", ShieldHalf],
   ["/players", "Players", Users, true],
   ["/rankings", "Rankings", Medal],
   ["/model", "Model", BrainCircuit],

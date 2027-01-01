@@ -1,4 +1,75 @@
-/* Player cards, podiums, and player, team and ranking pages. */
+/* Faces, player cards, podiums, and player, team and ranking pages. */
+/* ---------- A player's photo, or the avatar in the colour around it: --foil on a card, --c anywhere else ---------- */
+.face {
+  --tone: var(--foil, var(--c, var(--accent)));
+  display: grid;
+  flex-shrink: 0;
+  overflow: hidden;
+}
+
+.face > * {
+  grid-area: 1 / 1;
+  width: 100%;
+  height: 100%;
+}
+
+.face img {
+  object-fit: cover;
+  object-position: 50% 14%;
+}
+
+/* A photo fills its frame, without the room an avatar has over its head. One that can't be had is hidden by PICTURE_SCRIPT
+   (app/layout.js), and there's the avatar. */
+.face:has(img:not([style*="hidden"])) {
+  padding: 0;
+}
+
+.face:has(img:not([style*="hidden"])) svg {
+  visibility: hidden;
+}
+
+.face .skin {
+  fill: color-mix(in oklab, var(--tone) 42%, #f4f5ff);
+}
+
+.face .shade {
+  fill: color-mix(in oklab, var(--tone) 70%, #9aa0c4);
+}
+
+.face .shirt {
+  fill: color-mix(in oklab, var(--tone) 80%, #8f96c4);
+}
+
+.face .hair {
+  fill: color-mix(in oklab, var(--tone) 46%, #14172e);
+}
+
+.face .cup {
+  fill: #0b0d1c;
+}
+
+.face :is(.band, .boom, .collar, .light) {
+  fill: none;
+  stroke: #0b0d1c;
+  stroke-width: 4.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.face .boom {
+  stroke-width: 2.5;
+}
+
+.face .collar {
+  stroke: color-mix(in oklab, var(--tone) 55%, #fff);
+  stroke-width: 3;
+}
+
+.face .light {
+  stroke: var(--role, var(--tone));
+  stroke-width: 2.5;
+}
+
 /* ---------- Player card: a dark foil in both themes, coloured by the player's main agent ----------
    It's shown from 110px (a podium on a phone) to 300px wide (a profile), so sizes follow the card: 1cqi is 1% of it. */
 .pcard {
@@ -40,25 +111,16 @@
   box-shadow: 0 34px 60px -22px color-mix(in oklab, var(--tier, #ff4655) 85%, #000);
 }
 
-/* The role's sign behind everything, so a card is a card while its pictures are on their way. */
-.pcard-emblem {
-  position: absolute;
-  top: 17%;
-  left: 24%;
-  z-index: -1;
-  width: 52%;
-  height: auto;
-  opacity: 0.2;
-}
-
+/* The main agent looms behind the player, in the card's own colours. */
 .pcard-agent {
-  inset: -4% auto auto 16% !important;
-  width: 133% !important;
+  inset: -7% auto auto -28% !important;
+  width: 178% !important;
   height: auto !important;
   aspect-ratio: 1.1;
   z-index: -1;
-  opacity: 0.7;
-  mask-image: linear-gradient(to bottom, #000 40%, transparent 92%);
+  opacity: 0.5;
+  mix-blend-mode: luminosity;
+  mask-image: linear-gradient(to bottom, #000 34%, transparent 74%);
 }
 
 .pcard-top {
@@ -104,39 +166,33 @@
   margin-top: 6cqi;
 }
 
-/* The first letter of the name fades out before the text below. */
+/* The avatar stands clear of the score; its shoulders fade out before the text below. */
 .pcard-face {
   position: absolute;
-  left: 18%;
-  bottom: 35%;
-  width: 64%;
-  height: auto;
+  left: 27%;
+  bottom: 43%;
+  width: 66%;
   aspect-ratio: 1;
-  mask-image: linear-gradient(#000 62%, transparent 96%);
+  mask-image: linear-gradient(#000 78%, transparent);
   transition: transform 0.5s var(--spring);
 }
 
-/* An agent's face: smaller and higher, so the badge and name below leave it alone. It's a square cut from a larger
-   picture, so every side fades out. */
-.pcard-face.face {
-  left: 28%;
-  bottom: 47%;
-  width: 49%;
-  mask: linear-gradient(90deg, transparent, #000 16% 84%, transparent), linear-gradient(transparent, #000 14% 72%, transparent);
-  mask-composite: intersect;
+/* A photo fills the card down to the text, and has no agent behind it. */
+.pcard-face:has(img:not([style*="hidden"])) {
+  inset: 0 0 auto;
+  width: auto;
+  aspect-ratio: 1 / 1.02;
+  z-index: -1;
 }
 
-.pcard-face.initial {
-  display: grid;
-  place-items: center;
-  font-family: var(--display);
-  font-size: 46cqi;
-  font-weight: 850;
-  font-stretch: 130%;
-  line-height: 1;
+/* Shade in the corner, so the score reads on a bright one. */
+.pcard-face:has(img:not([style*="hidden"]))::after {
+  content: "";
+  grid-area: 1 / 1;
+  background: linear-gradient(120deg, rgb(8 10 23 / 0.66), transparent 46%);
 }
 
-.pcard:has(> .initial) .pcard-emblem {
+.pcard:has(.pcard-face img:not([style*="hidden"])) .pcard-agent {
   display: none;
 }
 
@@ -169,20 +225,27 @@
 }
 
 .pcard-name,
-.pcard-name small {
+.pcard-name span {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
+/* The team's name gives way to the date. */
 .pcard-name small {
-  display: block;
+  display: flex;
+  justify-content: center;
+  gap: 0.3em;
   margin-top: 1px;
   font-family: var(--font-body);
   font-size: 12px;
   font-weight: 600;
   letter-spacing: 0;
   color: rgb(255 255 255 / 0.76);
+}
+
+.pcard-name time {
+  flex-shrink: 0;
 }
 
 .pcard-stats {
@@ -213,11 +276,7 @@
 /* Two to a row on a phone: the text can't shrink with the card, so the face moves up. */
 @container (max-width: 200px) {
   .pcard-face {
-    bottom: 40%;
-  }
-
-  .pcard-face.face {
-    bottom: 49%;
+    bottom: 46%;
   }
 }
 
@@ -232,10 +291,6 @@
 
   .pcard-face {
     bottom: 27%;
-  }
-
-  .pcard-face.face {
-    bottom: 33%;
   }
 }
 
@@ -779,7 +834,7 @@
 /* As large as the space allows for a name of --n letters. */
 .phero-name {
   margin-top: 6px;
-  font-size: clamp(1.4rem, calc(128cqw / var(--n)), 4.8rem);
+  font-size: clamp(1.4rem, calc(96cqw / var(--n)), 4.8rem);
   overflow-wrap: anywhere;
 }
 

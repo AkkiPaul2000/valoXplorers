@@ -1,13 +1,14 @@
 "use client";
 // Every pro, three ways: collectible cards, one dot each on a map of two stats, or a table. Role and search apply to all
 // three; on the map a search lights players up among the rest instead of hiding everyone else.
-import { useEffect, useLayoutEffect, useMemo, useState } from "react";
-import { Link } from "./widgets";
+import { useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { ChartScatter, LayoutGrid, List, Search } from "lucide-react";
 import { correlation, median, ticks } from "@/lib/dots";
+import { plain } from "@/lib/search";
 import DotMap from "./DotMap";
-import { Agent, PlayerCard, ROLE_META, RoleChip, STAT_LABELS, TierBadge } from "./ui";
-import { Tilt } from "./widgets";
+import { Agent, Logo, PlayerCard, ROLE_META, RoleChip, STAT_LABELS, TierBadge } from "./ui";
+import { Link, Tilt, useAddress } from "./widgets";
 
 const VIEWS = [
   ["cards", "Cards", LayoutGrid],
@@ -52,25 +53,11 @@ const show = (key, v) => (STAT_LABELS[key]?.[1] ?? String)(v);
 
 const START = { view: "cards", role: "All", sort: "rolePct", q: "", x: "adr", y: "kas" };
 const ALLOWED = { view: VIEWS.map(([v]) => v), role: ROLES, sort: SORTS.map(([s]) => s), x: Object.keys(AXES), y: Object.keys(AXES) };
+const fits = (key, value) => key === "q" || ALLOWED[key].includes(value);
 
-// The choices live in the address after "#", so Back from a player returns to the same map and a view can be shared.
-function useAddress() {
-  const [state, setState] = useState(START);
-  useLayoutEffect(() => {
-    const saved = [...new URLSearchParams(location.hash.slice(1))].filter(([key, value]) => key === "q" || ALLOWED[key]?.includes(value));
-    setState((s) => ({ ...s, ...Object.fromEntries(saved) }));
-  }, []);
-  useEffect(() => {
-    const hash = new URLSearchParams(Object.entries(state).filter(([key, value]) => value !== START[key])).toString();
-    if (hash === location.hash.slice(1)) return undefined;
-    const id = setTimeout(() => history.replaceState(null, "", hash ? `#${hash}` : location.pathname), 250);
-    return () => clearTimeout(id);
-  }, [state]);
-  return [state, (change) => setState((s) => ({ ...s, ...change }))];
-}
-
-export default function PlayerExplorer({ players }) {
-  const [{ view, role, sort, q, x, y }, choose] = useAddress();
+// others: who the search finds besides the players shown here: [[id, name, the team's tag, its name]]
+export default function PlayerExplorer({ players, others }) {
+  const [{ view, role, sort, q, x, y }, choose] = useAddress(START, fits);
   const [limit, setLimit] = useState(STEP);
   const set = (change) => {
     choose(change);
@@ -81,16 +68,20 @@ export default function PlayerExplorer({ players }) {
     () => players.filter((p) => role === "All" || p.role === role).sort((a, b) => (b[sort] ?? -1) - (a[sort] ?? -1)),
     [players, role, sort],
   );
-  const found = useMemo(() => {
-    const words = q.trim().toLowerCase();
-    return words ? inRole.filter((p) => [p.name, p.team, p.teamName].some((s) => s?.toLowerCase().includes(words))) : null;
-  }, [inRole, q]);
+  const words = plain(q);
+  const found = useMemo(() => (words ? inRole.filter((p) => [p.name, p.team, p.teamName].some((s) => plain(s).includes(words))) : null), [inRole, words]);
   const list = found ?? inRole;
   const podium = view === "cards" && !found ? list.slice(0, 3) : [];
   const shown = podium.length + limit;
+  // The button may be gone once it's pressed: the keyboard goes on from the first of the new players.
+  const box = useRef(null);
+  const more = () => {
+    flushSync(() => setLimit(limit + STEP));
+    box.current.querySelectorAll(".pcard, .pros tbody a")[shown]?.focus();
+  };
 
   return (
-    <div className="stack" style={{ gap: 14 }}>
+    <div className="stack" style={{ gap: 14 }} ref={box}>
       <div className="row between wrapflex" style={{ gap: 12 }}>
         <div className="seg" role="group" aria-label="View">
           {VIEWS.map(([value, label, Icon]) => (
@@ -135,7 +126,10 @@ export default function PlayerExplorer({ players }) {
         })}
       </div>
 
-      {!list.length && <p className="muted">No players match that search.</p>}
+      <p className="sr-only" aria-live="polite">
+        {found && (found.length === 1 ? "1 player in the table matches" : `${found.length || "No"} players in the table match`)}
+      </p>
+      {words && <Beyond q={q.trim()} words={words} players={players} others={others} none={!list.length} />}
 
       {view === "map" && <PlayerMap players={inRole} everyone={players} found={found} x={x} y={y} set={set} />}
 
@@ -217,9 +211,44 @@ export default function PlayerExplorer({ players }) {
       )}
 
       {view !== "map" && list.length > shown && (
-        <button type="button" className="btn" style={{ justifySelf: "center" }} onClick={() => setLimit(limit + STEP)}>
+        <button type="button" className="btn" style={{ justifySelf: "center" }} onClick={more}>
           Show more · {list.length - shown} left
         </button>
+      )}
+    </div>
+  );
+}
+
+// What else a search finds: the teams of that name, and the players who aren't in the table.
+const CHIPS = 14;
+function Beyond({ q, words, players, others, none }) {
+  const fits = (s) => plain(s).includes(words);
+  const teams = [...new Map(players.filter((p) => fits(p.team) || fits(p.teamName)).map((p) => [p.teamId, p])).values()];
+  const named = others.filter(([, name]) => fits(name)).sort((a, b) => a[1].length - b[1].length); // the closest name is the shortest
+  const rest = [...named, ...others.filter(([, name, tag, team]) => !fits(name) && (fits(tag) || fits(team)))];
+  return (
+    <div className="stack small muted" style={{ gap: 10 }}>
+      {none && <p>{rest.length ? "Nobody in the table matches that search." : "No player matches that search."}</p>}
+      <div className="row wrapflex" style={{ gap: 8 }}>
+        {teams.slice(0, 5).map((t) => (
+          <Link key={t.teamId} href={`/team/${t.teamId}`} prefetch={false} className="chip">
+            <Logo src={t.teamLogo} size={18} /> {t.teamName}
+          </Link>
+        ))}
+        <Link href={`/teams#q=${encodeURIComponent(q)}`} className="inline-link">
+          Search all teams
+        </Link>
+      </div>
+      {rest.length > 0 && (
+        <div className="row wrapflex" style={{ gap: 8 }}>
+          Fewer than 100 rounds in 90 days:
+          {rest.slice(0, CHIPS).map(([id, name, team]) => (
+            <Link key={id} href={`/player/${id}`} prefetch={false} className="chip">
+              {name} <small className="dim">{team}</small>
+            </Link>
+          ))}
+          {rest.length > CHIPS && <span>and {rest.length - CHIPS} more</span>}
+        </div>
       )}
     </div>
   );

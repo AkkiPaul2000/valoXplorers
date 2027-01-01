@@ -1,3 +1,5 @@
+import { readdirSync } from "node:fs";
+
 // Set only for the copy on GitHub Pages (scripts/copy.mjs): the path it lives under.
 const copy = process.env.NEXT_PUBLIC_COPY;
 
@@ -5,6 +7,13 @@ const copy = process.env.NEXT_PUBLIC_COPY;
 // optimizer. They never change, hence the long cache.
 export default {
   basePath: copy,
+  // The players there's a photo of (Face in components/ui.js): public/photos/<GRID's id>.jpg. Read when the site starts or is
+  // built, because that's also when Next looks which files there are to serve.
+  env: {
+    PLAYER_PHOTOS: readdirSync("public/photos")
+      .filter((file) => /^\d+\.(jpe?g|png|webp|avif)$/.test(file))
+      .join(" "),
+  },
   // Through our own address, because the optimizer gives an outside one only seven seconds (ours() in components/ui.js).
   ...(!copy && { rewrites: async () => [{ source: "/art/:path*", destination: "https://media.valorant-api.com/:path*" }] }),
   images: {

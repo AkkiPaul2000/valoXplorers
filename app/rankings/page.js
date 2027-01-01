@@ -1,8 +1,9 @@
-import { getRankings } from "@/lib/data";
+import { getClubs, getRankings } from "@/lib/data";
 import { median, ticks } from "@/lib/dots";
 import { eloProb } from "@/lib/model";
 import DotMap from "@/components/DotMap";
 import { Outage, slug } from "@/components/live";
+import MyRanking from "@/components/MyRanking";
 import { Logo, Meter, Orb, Page, SectionHead, pct } from "@/components/ui";
 import { Filter, Link } from "@/components/widgets";
 import { pageMeta } from "@/lib/site";
@@ -10,7 +11,7 @@ import { pageMeta } from "@/lib/site";
 export const metadata = pageMeta({
   title: "Valorant team rankings: Elo power rankings by region",
   description:
-    "Valorant team rankings for every region by Elo, worked out from two years of official results, with each team's chance to beat the world's best.",
+    "Valorant team rankings for every region by Elo, worked out from two years of official results, with each team's win rate. And your own top 10 beside it.",
   path: "/rankings",
 });
 
@@ -18,7 +19,7 @@ export const metadata = pageMeta({
 const MAIN = ({ region }) => !/^(Game Changers|Challengers)$/.test(region);
 
 export default async function Rankings() {
-  const teams = await getRankings();
+  const [teams, clubs] = await Promise.all([getRankings(), getClubs()]);
   if (!teams.some(MAIN)) {
     return (
       <Page>
@@ -32,6 +33,7 @@ export default async function Rankings() {
   const chance = (t) => pct(eloProb(t.rating, best.rating));
   const level = world.slice(3).filter((t) => t.rating === world[2].rating);
   const low = Math.min(...teams.map((t) => t.rating));
+  const record = Object.fromEntries(clubs.map((c) => [c.id, c]));
   const regions = Object.entries(Object.groupBy(teams, (t) => t.region)).map(([region, list]) => ({ region, list, mid: median(list.map((t) => t.rating)) }));
 
   return (
@@ -50,6 +52,7 @@ export default async function Rankings() {
         }
       />
       <div className="stack">
+        <h2 className="sr-only">The top three</h2>
         <div className="podium">
           {world.slice(0, 3).map((t, i) => (
             <div key={t.id}>
@@ -73,11 +76,16 @@ export default async function Rankings() {
         )}
       </div>
 
+      <MyRanking
+        teams={clubs.map(({ id, name, tag, logo, region, rank, rating }) => ({ id, name, tag, logo, region, rank, rating }))}
+        start={world.slice(0, 10).map(({ id, name }) => ({ id, name }))}
+      />
+
       <Regions regions={regions} low={low} best={best} chance={chance} />
 
       <SectionHead
         title="Region by region"
-        sub={`“vs #1” is each team's chance to beat ${best.name}, the highest-rated team in the world, in a series, going by the ratings alone.`}
+        sub={`The win rate is the share of series a team won in the last 12 months, with its wins and losses. “vs #1” is its chance to beat ${best.name}, the highest-rated team in the world, in a series, going by the ratings alone.`}
       />
       <Filter
         attr="r"
@@ -102,6 +110,9 @@ export default async function Rankings() {
                       <span className="tiny dim ellipsis tag">{t.tag}</span>
                     </span>
                     <Meter value={((t.rating - low) / (best.rating - low || 1)) * 100} color="var(--accent)" />
+                    <span className="tiny muted">
+                      {pct(record[t.id].share)} won, {record[t.id].w}–{record[t.id].l}
+                    </span>
                   </span>
                   <span className="right" style={{ minWidth: 70 }}>
                     <b className="display">{t.rating}</b>
